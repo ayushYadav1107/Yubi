@@ -1,0 +1,20 @@
+{
+  "name": "IN-GSEC-PAR (illustrative)",
+  "as_of": "2026-07-07",
+  "type": "par",
+  "frequency": 2,
+  "interpolation": "MONOTONE_CUBIC",
+  "note": "Illustrative Government of India par-yield curve for demos and tests; replace with the day's FBIL/CCIL par curve.",
+  "points": [
+    {"tenor": "3M",  "rate": 0.0560},
+    {"tenor": "6M",  "rate": 0.0570},
+    {"tenor": "1Y",  "rate": 0.0580},
+    {"tenor": "2Y",  "rate": 0.0595},
+    {"tenor": "3Y",  "rate": 0.0605},
+    {"tenor": "5Y",  "rate": 0.0620},
+    {"tenor": "7Y",  "rate": 0.0630},
+    {"tenor": "10Y", "rate": 0.0640},
+    {"tenor": "14Y", "rate": 0.0655},
+    {"tenor": "30Y", "rate": 0.0685}
+  ]
+}
