@@ -19,7 +19,6 @@ Design notes
 from __future__ import annotations
 
 from bisect import bisect_right
-from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import lru_cache
@@ -58,21 +57,39 @@ def q(x: float) -> float:
 
 
 # --------------------------------------------------------------------------- dates
+_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+
+def _days_in_month(y: int, m: int) -> int:
+    # calendar.monthrange also computes a weekday we never need (2x slower)
+    if m == 2 and y % 4 == 0 and (y % 100 != 0 or y % 400 == 0):
+        return 29
+    return _DAYS[m - 1]
+
+
 def is_month_end(d: date) -> bool:
-    return d.day == monthrange(d.year, d.month)[1]
+    return d.day == _days_in_month(d.year, d.month)
 
 
 def add_months(d: date, n: int, eom: bool = False) -> date:
     """Shift by n months, clamping the day; with eom=True land on month-end."""
     y, m = divmod(d.month - 1 + n, 12)
     y, m = d.year + y, m + 1
-    last = monthrange(y, m)[1]
+    last = _days_in_month(y, m)
     return date(y, m, last if eom else min(d.day, last))
 
 
 def _grid(anchor: date, months: int, eom_rule: bool) -> Callable[[int], date]:
+    """Memoised coupon grid g(k) = anchor + k*months (each k computed once)."""
     eom = eom_rule and is_month_end(anchor)
-    return lambda k: add_months(anchor, k * months, eom)
+    memo: dict[int, date] = {}
+
+    def g(k: int) -> date:
+        d = memo.get(k)
+        if d is None:
+            d = memo[k] = add_months(anchor, k * months, eom)
+        return d
+    return g
 
 
 # ------------------------------------------------------------------------- periods
@@ -181,13 +198,17 @@ def _icma_fraction(notional, a: date, b: date, freq: int) -> float:
     return total
 
 
+def _accrual(bond: Bond, notional, period_start: date, period_end: date, a: date, b: date) -> float:
+    if bond.day_count == DayCount.ACT_ACT_ICMA:
+        return _icma_fraction(notional, a, b, bond.frequency or 1)
+    if bond.day_count == DayCount.ACT_ACT_SEBI:
+        return year_fraction(DayCount.ACT_ACT_SEBI, a, b, period_start, period_end)
+    return year_fraction(bond.day_count, a, b)
+
+
 def accrual_fraction(bond: Bond, p: Period, a: date, b: date) -> float:
     """Year fraction accrued from a to b inside period p under the bond's day count."""
-    if bond.day_count == DayCount.ACT_ACT_ICMA:
-        return _icma_fraction(p.notional, a, b, bond.frequency or 1)
-    if bond.day_count == DayCount.ACT_ACT_SEBI:
-        return year_fraction(DayCount.ACT_ACT_SEBI, a, b, p.accrual_start, p.accrual_end)
-    return year_fraction(bond.day_count, a, b)
+    return _accrual(bond, p.notional, p.accrual_start, p.accrual_end, a, b)
 
 
 THIRTY_FAMILY = frozenset({DayCount.THIRTY_360, DayCount.THIRTY_E_360})
@@ -212,12 +233,12 @@ def periods_between(bond: Bond, p: Period, a: date, b: date) -> float:
     return total
 
 
-def _coupon(bond: Bond, p: Period, start: date, end: date, regular: bool) -> float:
+def _coupon(bond: Bond, notional, start: date, end: date, regular: bool, outstanding: float) -> float:
     if bond.coupon_rate == 0.0:
         return 0.0
     if regular and bond.day_count in FIXED_REGULAR_COUPON:
-        return bond.coupon_rate * p.outstanding / bond.frequency
-    return bond.coupon_rate * p.outstanding * accrual_fraction(bond, p, start, end)
+        return bond.coupon_rate * outstanding / bond.frequency
+    return bond.coupon_rate * outstanding * _accrual(bond, notional, start, end, start, end)
 
 
 @lru_cache(maxsize=65536)
@@ -255,8 +276,7 @@ def build_schedule(bond: Bond, workout_date: date | None = None,
         if final and bond.redemption_accrual_adjusted and start < pay < end:
             accrual_end = pay                 # interest only up to the rolled redemption date
             regular = False
-        p = Period(i, start, accrual_end, pay, notional, regular, outstanding, 0.0, 0.0)
-        coupon = q(_coupon(bond, p, start, accrual_end, regular))
+        coupon = q(_coupon(bond, notional, start, accrual_end, regular, outstanding))
         principal = amort.get(end, 0.0)
         if final:
             principal += (outstanding - principal) * final_price / 100.0
@@ -278,6 +298,20 @@ class Settlement:
     ex_coupon: bool
 
 
+def quote_factor(bond: Bond, st: Settlement) -> float:
+    """Divisor that converts amounts per 100 *original* face into the bond's
+    quote basis: 1 for ORIGINAL, outstanding/100 for OUTSTANDING (the face the
+    buyer actually receives flows on, i.e. after any redemption it misses)."""
+    if bond.quote_basis.value == "ORIGINAL" or not st.flows:
+        return 1.0
+    return st.flows[0].outstanding / 100.0
+
+
+@lru_cache(maxsize=65536)
+def _accrual_ends(bond: Bond, workout_date: date | None, workout_price: float | None) -> tuple[date, ...]:
+    return tuple(p.accrual_end for p in build_schedule(bond, workout_date, workout_price))
+
+
 def trade_to_settlement(bond: Bond, trade_date: date) -> date:
     """T + settlement_days business days on the bond's calendar."""
     return get_calendar(bond.calendar).add_business_days(trade_date, bond.settlement_days)
@@ -289,7 +323,7 @@ def settle(bond: Bond, settlement_date: date, workout_date: date | None = None,
     if settlement_date < bond.issue_date:
         raise SettlementError(f"{bond.bond_id}: settlement {settlement_date} before issue {bond.issue_date}")
     periods = build_schedule(bond, workout_date, workout_price)
-    idx = bisect_right([p.accrual_end for p in periods], settlement_date)
+    idx = bisect_right(_accrual_ends(bond, workout_date, workout_price), settlement_date)
     if idx >= len(periods):
         raise SettlementError(f"{bond.bond_id}: settlement {settlement_date} is on/after redemption")
     cur = periods[idx]

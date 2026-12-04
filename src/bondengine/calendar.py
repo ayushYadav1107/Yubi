@@ -51,7 +51,8 @@ class Calendar:
         return d
 
     def adjust(self, d: date, roll: Roll | str = Roll.FOLLOWING) -> date:
-        roll = Roll(roll)
+        if not isinstance(roll, Roll):
+            roll = Roll(roll)
         if roll == Roll.UNADJUSTED:
             return d
         if roll == Roll.FOLLOWING:

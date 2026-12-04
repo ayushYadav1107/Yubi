@@ -80,7 +80,8 @@ def year_fraction(
     """Accrual fraction of a year from d1 to d2 (d1 <= d2)."""
     if d2 < d1:
         raise ValueError(f"end {d2} before start {d1}")
-    conv = DayCount(conv)
+    if not isinstance(conv, DayCount):
+        conv = DayCount(conv)
     if conv == DayCount.ACT_360:
         return (d2 - d1).days / 360.0
     if conv == DayCount.ACT_365F:

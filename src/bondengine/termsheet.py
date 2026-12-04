@@ -38,6 +38,14 @@ class YieldConvention(str, Enum):
     SEBI_XIRR = "SEBI_XIRR"
 
 
+class QuoteBasis(str, Enum):
+    # Prices / accrued per 100 of ORIGINAL face (engine default).
+    ORIGINAL = "ORIGINAL"
+    # Per 100 of face still OUTSTANDING after partial redemptions
+    # (how partly-redeemed / amortising paper is usually quoted).
+    OUTSTANDING = "OUTSTANDING"
+
+
 VALID_FREQUENCIES = (0, 1, 2, 4, 12)
 
 PRESETS: dict[str, dict[str, Any]] = {
@@ -92,6 +100,7 @@ class Bond:
     amortization: tuple[Amortization, ...] = ()
     calls: tuple[CallOption, ...] = ()
     yield_convention: YieldConvention = YieldConvention.STREET
+    quote_basis: QuoteBasis = QuoteBasis.ORIGINAL
     compounding: int | None = None          # street-yield compounding; default = frequency (or 1)
     settlement_days: int = 1
     record_days: int = 0                    # calendar days before a coupon when the bond goes ex
@@ -149,6 +158,15 @@ class Bond:
                 fail("call prices must be positive")
             prev = c.date
 
+    def __hash__(self) -> int:
+        # Bonds key every schedule/flow cache; the generated dataclass hash
+        # re-hashes ~25 fields per lookup.  Immutable -> compute once.
+        h = self.__dict__.get("_hash")
+        if h is None:
+            h = hash(tuple(getattr(self, f.name) for f in fields(self) if f.compare))
+            object.__setattr__(self, "_hash", h)
+        return h
+
     # ------------------------------------------------------------------ helpers
     @property
     def months_per_period(self) -> int:
@@ -178,7 +196,7 @@ class Bond:
                 if isinstance(merged.get(k), str):
                     merged[k] = date.fromisoformat(merged[k])
             enums = {"day_count": DayCount, "payment_roll": Roll, "maturity_roll": Roll,
-                     "stub": Stub, "yield_convention": YieldConvention}
+                     "stub": Stub, "yield_convention": YieldConvention, "quote_basis": QuoteBasis}
             for k, enum in enums.items():
                 if k in merged:
                     merged[k] = enum(merged[k])
