@@ -39,6 +39,8 @@ from .schedule import (
     PricingError,
     Settlement,
     SettlementError,
+    q,
+    quote_factor,
     settle,
     zero_coupon_day_count,
 )
@@ -118,8 +120,15 @@ def cash_flows(bond: Bond, settlement_date: date, workout_date: date | None = No
             if p.index != st.current.index:
                 acc += 1 if p.is_regular else _periods_exact(bond, p, p.accrual_start, p.accrual_end)
             times.append(acc * Fraction(m, f))
-    amounts = tuple(Decimal(repr(p.cash_flow)) for p in st.flows)
-    return RefCashFlows(st, m, tuple(times), amounts, Decimal(repr(st.accrued)))
+    factor = quote_factor(bond, st)
+    if factor == 1.0:
+        amounts = tuple(Decimal(repr(p.cash_flow)) for p in st.flows)
+        accrued = Decimal(repr(st.accrued))
+    else:  # per 100 outstanding: exact rescale of cash, accrued re-quantized like the engine
+        fd = Decimal(repr(st.flows[0].outstanding)) / 100
+        amounts = tuple(Decimal(repr(p.cash_flow)) / fd for p in st.flows)
+        accrued = Decimal(repr(q(st.accrued / factor)))
+    return RefCashFlows(st, m, tuple(times), amounts, accrued)
 
 
 # --------------------------------------------------------------------- pricing
