@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 from datetime import date, timedelta
 from enum import Enum
+from functools import lru_cache
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "holidays"
@@ -72,3 +73,9 @@ class Calendar:
 
     def __repr__(self) -> str:
         return f"Calendar({self.name!r}, {len(self.holidays)} holidays)"
+
+
+@lru_cache(maxsize=None)
+def get_calendar(code: str) -> Calendar:
+    """Process-wide cached calendar lookup (calendars are immutable)."""
+    return Calendar.named(code)
