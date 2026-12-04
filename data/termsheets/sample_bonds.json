@@ -1,0 +1,83 @@
+[
+  {
+    "bond_id": "GS-718-2033",
+    "market": "IN_GSEC",
+    "issue_date": "2023-08-14",
+    "maturity_date": "2033-08-14",
+    "coupon_rate": 0.0718,
+    "meta": {"issuer": "Government of India (illustrative)", "rating": "SOV", "sector": "Sovereign"}
+  },
+  {
+    "bond_id": "NBFC-925-2029",
+    "market": "IN_CORP",
+    "issue_date": "2024-03-28",
+    "maturity_date": "2029-03-28",
+    "coupon_rate": 0.0925,
+    "face_value": 100000,
+    "meta": {"issuer": "Sample NBFC A", "rating": "AA", "sector": "NBFC"}
+  },
+  {
+    "bond_id": "INFRA-860-2030-AMORT",
+    "market": "IN_CORP",
+    "issue_date": "2025-01-10",
+    "maturity_date": "2030-01-10",
+    "coupon_rate": 0.086,
+    "face_value": 1000000,
+    "amortization": [
+      {"date": "2028-01-10", "amount": 33.33},
+      {"date": "2029-01-10", "amount": 33.33}
+    ],
+    "meta": {"issuer": "Sample Infra SPV", "rating": "AA+", "sector": "Infrastructure"}
+  },
+  {
+    "bond_id": "BANK-975-2034-CALL",
+    "market": "IN_CORP",
+    "issue_date": "2024-06-28",
+    "maturity_date": "2034-06-28",
+    "coupon_rate": 0.0975,
+    "face_value": 1000000,
+    "calls": [
+      {"date": "2029-06-28", "price": 100.0},
+      {"date": "2031-06-28", "price": 100.0}
+    ],
+    "meta": {"issuer": "Sample Bank (Tier II, illustrative)", "rating": "AA", "sector": "Banking"}
+  },
+  {
+    "bond_id": "MFI-1050-2029-QTR",
+    "market": "IN_CORP",
+    "issue_date": "2026-02-20",
+    "maturity_date": "2029-06-30",
+    "coupon_rate": 0.105,
+    "frequency": 4,
+    "stub": "LONG_FIRST",
+    "face_value": 100000,
+    "meta": {"issuer": "Sample Microfinance Co", "rating": "A", "sector": "Microfinance"}
+  },
+  {
+    "bond_id": "ZCB-2027",
+    "market": "IN_CORP",
+    "issue_date": "2026-04-01",
+    "maturity_date": "2027-03-31",
+    "coupon_rate": 0.0,
+    "frequency": 0,
+    "redemption_price": 108.2,
+    "face_value": 100000,
+    "meta": {"issuer": "Sample HFC (zero coupon, premium redemption)", "rating": "AA-", "sector": "Housing Finance"}
+  },
+  {
+    "bond_id": "UST-425-2035",
+    "market": "US_TSY",
+    "issue_date": "2025-11-15",
+    "maturity_date": "2035-11-15",
+    "coupon_rate": 0.0425,
+    "meta": {"issuer": "US Treasury (illustrative)", "rating": "AA+", "sector": "Sovereign"}
+  },
+  {
+    "bond_id": "EUR-350-2033",
+    "market": "EUROBOND",
+    "issue_date": "2026-02-10",
+    "maturity_date": "2033-06-30",
+    "coupon_rate": 0.035,
+    "meta": {"issuer": "Sample Eurobond Issuer", "rating": "A+", "sector": "Corporate"}
+  }
+]
