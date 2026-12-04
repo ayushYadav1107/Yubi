@@ -26,12 +26,23 @@ from functools import lru_cache
 from typing import Callable
 
 from .calendar import get_calendar
-from .daycount import FIXED_REGULAR_COUPON, DayCount, year_fraction
+from .daycount import FIXED_REGULAR_COUPON, NEEDS_REFERENCE, DayCount, day_count, year_fraction
 from .termsheet import Bond, Stub, TermSheetError
 
 
 class SettlementError(ValueError):
     """Raised when a settlement date is not valid for the bond."""
+
+
+class PricingError(ValueError):
+    """Raised when a price or yield cannot be computed (e.g. non-positive price)."""
+
+
+def zero_coupon_day_count(bond: Bond) -> DayCount:
+    """Day count used for the time-to-maturity of a zero-coupon bond under the
+    STREET convention.  Conventions that need a coupon reference period
+    (ICMA, SEBI) have none for a zero, so ACT/365F is used instead."""
+    return DayCount.ACT_365F if bond.day_count in NEEDS_REFERENCE else bond.day_count
 
 
 # Cash amounts (per 100 face) are quantized to 1e-10 so that binary floating
@@ -179,9 +190,26 @@ def accrual_fraction(bond: Bond, p: Period, a: date, b: date) -> float:
     return year_fraction(bond.day_count, a, b)
 
 
-def periods_between(p: Period, a: date, b: date, freq: int) -> float:
-    """Number of (notional) coupon periods from a to b inside p (street-yield exponent)."""
-    return _icma_fraction(p.notional, a, b, freq) * freq
+THIRTY_FAMILY = frozenset({DayCount.THIRTY_360, DayCount.THIRTY_E_360})
+
+
+def periods_between(bond: Bond, p: Period, a: date, b: date) -> float:
+    """Coupon periods from a to b inside p, measured on p's notional windows.
+
+    STREET-yield time spec (shared with the exact oracle in reference.py):
+      * 30/360 family: 30/360 days in each window overlap / (360 / f)
+      * all others:    actual days in each window overlap / actual days in window
+    """
+    f = bond.frequency
+    total = 0.0
+    for ns, ne in p.notional:
+        lo, hi = max(a, ns), min(b, ne)
+        if hi > lo:
+            if bond.day_count in THIRTY_FAMILY:
+                total += day_count(bond.day_count, lo, hi) * f / 360.0
+            else:
+                total += (hi - lo).days / (ne - ns).days
+    return total
 
 
 def _coupon(bond: Bond, p: Period, start: date, end: date, regular: bool) -> float:

@@ -1,5 +1,4 @@
-﻿import random
-from datetime import date, timedelta
+﻿from datetime import date, timedelta
 
 import pytest
 
@@ -13,7 +12,8 @@ from bondengine.schedule import (
     settle,
     trade_to_settlement,
 )
-from bondengine.termsheet import PRESETS, Bond, TermSheetError
+from bondengine.synthetic import random_bonds
+from bondengine.termsheet import Bond, TermSheetError
 
 
 def bond(**kw) -> Bond:
@@ -231,21 +231,7 @@ def test_trade_to_settlement_t_plus_1():
 
 
 # ------------------------------------------------------------ randomized invariants
-def random_bond(rng: random.Random, i: int) -> Bond:
-    market = rng.choice(sorted(PRESETS))
-    issue = date(2024, 1, 1) + timedelta(days=rng.randrange(0, 1500))
-    maturity = issue + timedelta(days=rng.randrange(40, 365 * 15))
-    freq = rng.choice([1, 2, 4, 12])
-    return Bond.from_dict(dict(
-        bond_id=f"R{i}", market=market, issue_date=issue.isoformat(), maturity_date=maturity.isoformat(),
-        coupon_rate=round(rng.uniform(0.0, 0.15), 4), frequency=freq,
-        stub=rng.choice(["SHORT_FIRST", "LONG_FIRST", "SHORT_LAST", "LONG_LAST"]),
-        end_of_month=rng.random() < 0.5,
-        redemption_price=rng.choice([100.0, 100.0, 102.5]),
-    ))
-
-
-RANDOM_BONDS = [random_bond(random.Random(42), i) for i in range(400)]
+RANDOM_BONDS = random_bonds(400, seed=42)
 
 
 @pytest.mark.parametrize("b", RANDOM_BONDS, ids=lambda b: b.bond_id)
@@ -273,27 +259,47 @@ def test_schedule_invariants(b: Bond):
         if p.is_regular:
             assert p.notional == ((p.accrual_start, p.accrual_end),)
 
-    # 4. principal conservation: total repaid == redemption value of 100 face
-    assert sum(p.principal for p in s) == pytest.approx(b.redemption_price, abs=1e-9)
+    # 4. principal conservation: amortization at par + remainder at redemption price
+    amort = sum(a.amount for a in b.amortization)
+    expected = amort + (100.0 - amort) * b.redemption_price / 100.0
+    assert sum(p.principal for p in s) == pytest.approx(expected, abs=1e-8)
     assert all(p.coupon >= 0 for p in s)
+    # outstanding never increases and is never negative
+    assert all(p.outstanding >= q.outstanding > 0 for p, q in zip(s, s[1:]))
 
     # 5. period count is consistent with tenor (at most one stub merge either way)
-    months = (b.maturity_date.year - b.issue_date.year) * 12 + b.maturity_date.month - b.issue_date.month
-    assert abs(len(s) - months / b.months_per_period) <= 2
+    if b.frequency:
+        months = (b.maturity_date.year - b.issue_date.year) * 12 + b.maturity_date.month - b.issue_date.month
+        assert abs(len(s) - months / b.months_per_period) <= 2
+    else:
+        assert len(s) == 1
+
+
+def test_random_bonds_cover_convention_space():
+    """Guard against a degenerate generator (e.g. re-seeding per bond)."""
+    assert len({b.issue_date for b in RANDOM_BONDS}) > 300
+    assert {b.market for b in RANDOM_BONDS} == {"GENERIC", "IN_GSEC", "IN_CORP", "US_TSY", "EUROBOND"}
+    assert {b.frequency for b in RANDOM_BONDS} == {0, 1, 2, 4, 12}
+    assert any(b.amortization for b in RANDOM_BONDS) and any(b.calls for b in RANDOM_BONDS)
 
 
 @pytest.mark.parametrize("b", RANDOM_BONDS[:150], ids=lambda b: b.bond_id)
 def test_accrued_invariants(b: Bond):
     """Accrued is zero at period start, monotone within a cum period, and for
     actual-day conventions reaches exactly the coupon at period end."""
-    for p in build_schedule(b)[:3]:
-        if p.accrual_start < b.issue_date:
-            continue
+    sched = build_schedule(b)
+    for p in sched[:3]:
         prev = -1.0
         d = p.accrual_start
         step = max(1, (p.accrual_end - p.accrual_start).days // 10)
         while d < p.accrual_end:
-            st = settle(b, d)
+            try:
+                st = settle(b, d)
+            except SettlementError:
+                # only legal rejection: inside the final period's record-date window
+                assert p is sched[-1] and b.record_days > 0
+                assert d > p.accrual_end - timedelta(days=b.record_days)
+                break
             if st.ex_coupon:
                 assert st.accrued <= 0
                 break
