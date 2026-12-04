@@ -7,6 +7,7 @@ zero coupons) so nothing is tuned to a fixed sample.
 """
 from __future__ import annotations
 
+import math
 import random
 from datetime import date, timedelta
 
@@ -53,3 +54,24 @@ def random_settlement(rng: random.Random, bond: Bond) -> date:
     """A settlement date strictly inside the bond's life."""
     span = (bond.maturity_date - bond.issue_date).days
     return bond.issue_date + timedelta(days=rng.randrange(0, max(1, span - 1)))
+
+
+def random_bids(rng: random.Random, n: int, *, centre_yield: float = 0.09, dispersion_bp: float = 35.0,
+                lot: float = 1.0, max_lots: int = 50, ties: float = 0.25) -> list:
+    """An electronic-book bid set: yields around `centre_yield` (in bp steps,
+    with deliberate ties at common levels), amounts in whole lots, and arrival
+    times in random order."""
+    from .demand import Bid  # local: demand imports engine, keep synthetic light
+
+    levels = [round(centre_yield + k / 1e4 * 5, 6) for k in range(-6, 7)]   # 5bp grid for ties
+    times = list(range(n))
+    rng.shuffle(times)
+    bids = []
+    for i in range(n):
+        if rng.random() < ties:
+            y = rng.choice(levels)
+        else:
+            y = round(centre_yield + rng.gauss(0.0, dispersion_bp) / 1e4, 6)
+        amount = lot * max(1, min(max_lots, int(math.ceil(rng.expovariate(1 / (max_lots / 4))))))
+        bids.append(Bid(f"INV{i:03d}", y, amount, times[i]))
+    return bids
