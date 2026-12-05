@@ -1,0 +1,44 @@
+# bondengine stack:  docker compose up --build    -> dashboard http://localhost:3000
+#                                                    API       http://localhost:8000/docs
+# One-shot pipeline: docker compose run --rm demo  -> reports in ./out
+name: bondengine
+
+services:
+  api:
+    build: .
+    image: bondengine-api:0.1.0
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+    environment:
+      BONDENGINE_CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      BONDENGINE_MAX_ROWS: "100000"
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: web
+      args:
+        BONDENGINE_API_URL: http://api:8000      # resolved on the compose network
+    image: bondengine-web:0.1.0
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    restart: unless-stopped
+
+  # End-to-end pipeline (pricing, analytics, schedule, book build, elasticity,
+  # oracle parity, benchmark); exits non-zero if engine/oracle parity fails.
+  demo:
+    build: .
+    image: bondengine-api:0.1.0
+    profiles: [demo]
+    command: ["demo", "--out", "/app/out"]
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"   # files in ./out belong to you, not root
+    volumes:
+      - ./out:/app/out

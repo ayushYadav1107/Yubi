@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/* Dark mode is an explicit attribute set before first paint (see layout.tsx),
+   so the toggle and the OS preference resolve to one source of truth. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Tokens: the data-viz reference palette (validated light + dark steps).
+   Components reference roles, never raw hex. */
+:root {
+  color-scheme: light;
+  --page: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --accent: #257de0;
+  --accent-ink: #1b64be;
+  --accent-wash: rgba(37, 125, 224, 0.1);
+
+  --series-1: #257de0; /* blue    */
+  --series-2: #f47230; /* orange  */
+  --series-3: #00b894; /* aqua    */
+  --series-4: #f2a600; /* yellow  */
+  --series-5: #ee7fac; /* magenta */
+  --series-6: #008a17; /* green   */
+  --series-7: #6a4ce2; /* violet  */
+  --series-8: #ec4647; /* red     */
+
+  --good: #0aac23;
+  --good-ink: #006c10;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --neutral-mid: #efefef;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #222222;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+  --accent: #338ced;
+  --accent-ink: #84b9f3;
+  --accent-wash: rgba(51, 140, 237, 0.14);
+
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+
+  --good-ink: #53c556;
+  --neutral-mid: #383838;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-grid: var(--grid);
+  --color-line: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-wash: var(--accent-wash);
+  --color-good: var(--good);
+  --color-good-ink: var(--good-ink);
+  --color-warning: var(--warning);
+  --color-serious: var(--serious);
+  --color-critical: var(--critical);
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+/* Numbers in columns align; standalone figures keep proportional digits. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Recharts: recessive chrome, no focus box around the svg on click. */
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}
+
+::selection {
+  background: var(--accent-wash);
+}

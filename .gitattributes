@@ -1,0 +1,6 @@
+* text=auto
+# Files read by tools inside Linux containers / make: always LF
+Makefile        text eol=lf
+Dockerfile      text eol=lf
+*.yml           text eol=lf
+*.sh            text eol=lf

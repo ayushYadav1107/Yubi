@@ -11,9 +11,11 @@ primary-market demand analytics — and proves its own numbers against an indepe
 | **Language / runtime** | Python 3.11+, NumPy 2.4.6 (the engine's only dependency); FastAPI + uvicorn for the HTTP API |
 | **Tests** | 1,223 automated tests (unit, edge-case, property/invariant, oracle-parity, statistical calibration, API contract) |
 | **Precision** | engine vs 50-digit oracle: dirty price ≤ 3e-14, yield ≤ 4e-13 (`bondengine verify`) |
-| **Throughput** | ~550k prices/s, ~73k yield solves/s on a laptop (100k instruments, 1.7M cash flows) |
+| **Throughput** | ~2.2M prices/s, ~367k yield solves/s on a laptop in Docker (100k instruments, 1.7M cash flows) |
 | **HTTP API** | typed REST API with OpenAPI docs: `python -m bondengine serve` → http://127.0.0.1:8000/docs |
-| **One command** | `python -m bondengine demo` — full pipeline on sample data in < 1 minute |
+| **Dashboard** | Next.js 16 + React 19 + TypeScript + Tailwind 4 + Recharts: 8 pages, light/dark themes, accessible charts (`web/`) |
+| **One command** | `make run`: builds, runs the end-to-end pipeline (7.5 s) and starts API + dashboard |
+| **Write-up** | [SUBMISSION.md](SUBMISSION.md): approach, invariants, benchmarks, scaling limits, AI audit log |
 
 ---
 
@@ -27,16 +29,85 @@ primary-market demand analytics — and proves its own numbers against an indepe
 7. [Performance](#7-performance)
 8. [CLI reference](#8-cli-reference)
 9. [HTTP API](#9-http-api)
-10. [Data formats](#10-data-formats)
-11. [Project layout](#11-project-layout)
-12. [Testing](#12-testing)
-13. [Design decisions & known limits](#13-design-decisions--known-limits)
+10. [Dashboard](#10-dashboard)
+11. [Data formats](#11-data-formats)
+12. [Project layout](#12-project-layout)
+13. [Testing](#13-testing)
+14. [Design decisions & known limits](#14-design-decisions--known-limits)
 
 ---
 
 ## 1. Quick start
 
-**Requirements:** Python 3.11 or newer.
+### One command (Docker)
+
+**Requirements:** Docker with Compose v2, plus `make` (Linux, macOS, WSL or Git Bash).
+
+```bash
+make run
+```
+
+`make run` does three things:
+
+1. **Builds** both images. Building the dashboard also runs its lint, typecheck and unit
+   tests, so an image only exists if they pass.
+2. **Runs the end-to-end pipeline** in a container and writes the reports to `./out`. This
+   prices the sample book and adds curve analytics, a schedule, book building, elasticity,
+   the 50-digit oracle parity check (a failure stops `make run`) and a 50k benchmark.
+3. **Starts the API and the dashboard** and waits until both pass their healthchecks:
+
+| | |
+|---|---|
+| Dashboard | http://localhost:3000 |
+| API docs (Swagger) | http://localhost:8000/docs |
+| Reports | `./out/` |
+
+Without `make` (for example Windows PowerShell), run the same three steps directly:
+
+```bash
+docker compose build
+docker compose run --rm demo           # pipeline -> ./out
+docker compose up -d --wait api web    # API + dashboard, healthy
+```
+
+Measured on the development laptop (16 cores, Docker Desktop):
+
+| Step | Time |
+|---|---|
+| `make run` with images already built (build check + pipeline + healthy) | **24 s** total: 3 s + 9 s + 12 s |
+| End-to-end pipeline (`demo`) on its own | 7.5 s |
+| First-ever build, nothing cached | 3–3.5 min on the development connection (~0.8 MB/s) |
+
+Almost all of a first build is downloading about 150 MB of pinned wheels and npm packages.
+PyPI's index page for `pydantic_core` alone took about 2 minutes at that speed. The actual
+build steps (lint, unit tests, typecheck, Next.js build, image export) take about 15 s, so
+on a typical broadband connection the first `make run` finishes in about a minute. To keep
+the first `make run` short on a slow link, run `make build` ahead of time.
+
+Other targets: `make test` (all 1,223 Python tests in the image), `make verify` (oracle
+parity on 500 random bonds), `make bench` (100k instruments), `make logs`, `make down`,
+`make clean`, and `make help` for the full list.
+
+### Out-of-sample and your own data (Docker)
+
+`./out` is mounted into the `demo` container at `/app/out`, and any CLI command can replace
+`demo`. Generate an unseen, seeded book (term sheets plus quotes with known true yields) and
+price it:
+
+```bash
+docker compose run --rm demo generate --n 20000 --seed 7 --out /app/out/oos
+docker compose run --rm demo price --bonds /app/out/oos/bonds.json --quotes /app/out/oos/quotes.csv --out /app/out/oos/prices.csv
+```
+
+Both commands together take about 25 s. Every one of the 19,946 quotes priced, and the
+largest gap between solved and true yield was 1.2e-10. That gap comes from the 10-decimal
+prices in the CSV, not the solver.
+For your own data, put `bonds.json` and `quotes.csv` (formats in §11) under `./out/mine/` and
+pass `--bonds /app/out/mine/bonds.json --quotes /app/out/mine/quotes.csv`.
+
+### Without Docker
+
+**Requirements:** Python 3.11 or newer (Node 22+ for the dashboard).
 
 ```bash
 python -m pip install -r requirements.txt          # every package pinned, transitive ones included
@@ -74,10 +145,19 @@ PYTHONPATH=src python -m bondengine serve --port 8000
 $env:PYTHONPATH="src"; python -m bondengine serve --port 8000
 ```
 
-Run the test suite:
+With the API running, start the dashboard (Node 22+) in a second terminal and open http://localhost:3000:
 
 ```bash
-python -m pytest -q
+cd web
+npm ci
+npm run dev
+```
+
+Run the test suites:
+
+```bash
+python -m pytest -q              # engine, CLI, API
+cd web && npm test               # dashboard unit tests
 ```
 
 ---
@@ -126,7 +206,7 @@ flowchart LR
     SV[service.py<br/>JSON-safe use cases]
     CLI[cli.py<br/>python -m bondengine]
     API[api.py<br/>FastAPI /api/v1 + OpenAPI]
-    WEB[Dashboard / clients]
+    WEB[web/ Next.js dashboard<br/>same-origin proxy → API]
 
     TS --> T
     H --> CAL
@@ -261,18 +341,21 @@ The bond's own elasticity is `d ln P / d ln y = −D_mod · y`.
 
 ## 7. Performance
 
-Measured with `python -m bondengine bench --n 100000` (100,000 instruments drawn from 20,000
-unique synthetic bonds, 1.74M cash flows; Intel Core 13th gen laptop, Windows 11,
-Python 3.11.9, NumPy 2.4.6, single process):
+Measured with `bench --n 100000` (100,000 instruments drawn from 20,000 unique synthetic
+bonds, 1.74M cash flows, single process) on one Intel Core 13th-gen laptop. The two
+columns are the Docker image (`make bench`) and native Windows 11:
 
-| Phase | Result |
-|---|---|
-| Price from yield (numeric kernel) | **~547,000 instruments/s** |
-| Yield from price (numeric kernel, ≤ 12 Newton iterations) | **~72,500 instruments/s** |
-| Book build, warm caches | 0.86 s per 100k |
-| Book build, cold (20k new schedules) | 31.8 s — one-off reference-data cost |
-| Single-instrument request latency | p50 1.27 ms, p99 3.3 ms |
-| Round-trip yield error (max) | 1.2e-11 |
+| Phase | Docker (Linux, Python 3.12.16) | Native Windows (Python 3.11.9) |
+|---|---|---|
+| Price from yield (numeric kernel) | **~2,250,000 instruments/s** | ~547,000 instruments/s |
+| Yield from price (numeric kernel, ≤ 12 Newton iterations) | **~367,000 instruments/s** | ~72,500 instruments/s |
+| Book build, warm caches | 0.28 s per 100k | 0.86 s per 100k |
+| Book build, cold (20k new schedules, one-off reference-data cost) | 5.9 s | 31.8 s |
+| Single-instrument request latency (in process) | p50 0.17 ms, p99 0.38 ms | p50 1.27 ms, p99 3.3 ms |
+| Round-trip yield error (max) | 1.2e-11 | 1.2e-11 |
+
+Both use NumPy 2.4.6 and produce the same numbers. The Linux build is 4–5× faster on the
+same hardware, which is why the Docker figures are the headline numbers.
 
 Profiling-driven optimisations (before → after): cached `Bond` hash, memoised coupon grid,
 schedule-as-arrays slicing, `exp/log1p` kernel with derivative factors hoisted out of the
@@ -413,7 +496,52 @@ curl -s localhost:8000/api/v1/analytics -H 'Content-Type: application/json' -d '
 
 ---
 
-## 10. Data formats
+## 10. Dashboard
+
+`web/` is a Next.js 16 (App Router) app in TypeScript, using React 19, Tailwind CSS 4,
+shadcn/ui-style components (cva + tailwind-merge) and Recharts. Every number it shows is
+computed live by the API. The app only formats and charts results; it does no pricing.
+
+| Page | What it shows |
+|---|---|
+| **Overview** | KPI tiles, the reference curve (par, zero, 3M forward), Z-spread by bond, the sample book priced with yield-to-worst |
+| **Pricer** | One bond: clean price ↔ yield as you type, YTW with workout date, accrued, durations, convexity, DV01. Also the term sheet, price–yield and duration–yield charts with the current quote marked, and the cash-flow schedule (flows the buyer won't receive are faded) |
+| **Batch pricing** | Paste CSV or generate a seeded stress set (up to 100k rows) and price it in one request. Shows engine time, round trip, rows/s, an errors-only filter and CSV download |
+| **Risk & spreads** | Z/G-spread, effective duration/convexity and PV01 for the book. Per bond: key-rate durations (they sum to effective duration) and P&L for 11 curve scenarios |
+| **Yield curve** | Edit par pillars, switch interpolator, shift ±25bp. Compare zero and forward curves with the reference, and reprice the book on your curve to see how its Z-spreads change |
+| **Term sheets** | Searchable registry with every convention field, call and amortisation schedules, and the full cash-flow chart |
+| **Primary market** | Book building (cut-off, subscription, green shoe, max yield, lots, yield-time vs pro-rata) with the demand curve and per-bidder fills, then the elasticity fit, fitted demand curve and clearing yields with 95% bands |
+| **Performance** | Run the engine benchmark (20k–200k instruments) on the server, and measure p50/p95/p99 latency from the browser |
+
+**How it talks to the API.** The browser only calls the dashboard's own origin. Next.js
+rewrites `/api/v1/*`, `/api/ready`, `/docs` and `/openapi.json` to `BONDENGINE_API_URL`
+(default `http://127.0.0.1:8000`). There is no CORS, and in Docker the API never has to be
+exposed. The proxy timeout is raised to 3 minutes so large cold benchmarks finish.
+
+**Design.**
+* **Colours** are the validated data-viz palette, with separate light and dark steps that
+  pass colour-vision-deficiency checks. Status colours (good/critical) are never reused for
+  data series.
+* **Charts** follow fixed mark rules: 2px lines, ≤ 24px bars with 4px rounded ends, hairline
+  grids, and no dual axes. That is why price and duration are separate charts.
+* **Accessibility.** Every chart has a hover tooltip and a **Table** toggle that shows the same
+  data as an accessible table.
+* **Theme.** It follows the OS preference, with a toggle that is applied before first paint (no flash).
+* **States.** Inputs are debounced and the latest request aborts older ones. Loading shows
+  skeletons, and an error clears any stale result so old numbers never sit under it.
+
+```bash
+cd web
+npm run dev          # development (expects the API on :8000)
+npm run build        # production build (standalone output for Docker)
+npm run lint         # ESLint (next/core-web-vitals + TypeScript)
+npm run typecheck    # tsc --noEmit
+npm test             # Vitest: CSV parsing, error mapping, axis bounds, formatting
+```
+
+---
+
+## 11. Data formats
 
 ### Term sheet (JSON array of objects)
 
@@ -461,11 +589,16 @@ with the exchange's published list; no code change is needed.
 
 ---
 
-## 11. Project layout
+## 12. Project layout
 
 ```
 .
 ├── README.md                  # this file
+├── SUBMISSION.md              # technical write-up (challenge template, ≤ 800 words)
+├── Makefile                   # make run / demo / up / down / test / verify / bench / clean
+├── Dockerfile                 # engine + CLI + API image (python:3.12.16-slim, non-root)
+├── docker-compose.yml         # api + web (+ one-shot demo), healthchecks, read-only containers
+├── .dockerignore / .gitattributes   # build context; LF endings for Makefile, Dockerfiles, YAML
 ├── requirements.txt           # exact pins for every package, transitive ones included
 ├── pyproject.toml             # package metadata, extras [api]/[test], console script, pytest config
 ├── data/
@@ -490,12 +623,20 @@ with the exchange's published list; no code change is needed.
 │   ├── synthetic.py     # seeded generators (bonds, settlements, bid books)
 │   ├── bench.py         # benchmark harness
 │   └── io.py            # term-sheet loader, default data paths
-└── tests/               # 1,223 tests (see §12)
+├── tests/               # 1,223 Python tests (see §13)
+└── web/                 # Next.js dashboard (see §10)
+    ├── Dockerfile       # deps → lint/test/build → minimal standalone runtime (node:24.23.0-alpine)
+    ├── next.config.ts   # API rewrites, standalone output, proxy timeout
+    ├── package.json     # exact-pinned dependencies (+ package-lock.json)
+    └── src/
+        ├── app/         # one folder per page: page.tsx (metadata) + view.tsx (client UI)
+        ├── components/  # ui.tsx (primitives), charts.tsx (chart chrome), shell, schedule chart
+        └── lib/         # api.ts (fetch + hooks), types.ts (API contract), format.ts, tests
 ```
 
 ---
 
-## 12. Testing
+## 13. Testing
 
 ```bash
 python -m pytest -q                 # everything (~10–50 s depending on machine)
@@ -516,12 +657,14 @@ python -m pytest -q tests/test_engine.py -k parity
 | `test_demand.py` | 30 | allotment invariants, CI coverage, clearing identities |
 | `test_cli_service.py` | 13 | every CLI command end-to-end, strict-JSON outputs |
 | `test_api.py` | 28 | API = service bit for bit; Z-spread moves exactly −100bp when zeros rise 100bp; validation; 404/413/422 mapping; CORS, gzip, request-ID headers; contract matches the `Bond` model |
+| `web/src/lib/lib.test.ts` (Vitest) | 15 | quote CSV parsing, API error messages, axis bounds, formatting, CSV export |
 
-All random data comes from seeded generators, so every run is reproducible.
+All random data comes from seeded generators, so every run is reproducible. The dashboard
+is also checked by `npm run lint`, `npm run typecheck` and `npm run build`.
 
 ---
 
-## 13. Design decisions & known limits
+## 14. Design decisions & known limits
 
 **Decisions**
 * **Oracle + engine, not one implementation.** The fast path is checked against an
@@ -538,12 +681,22 @@ All random data comes from seeded generators, so every run is reproducible.
 * **The API is an adapter, not a second implementation.** The CLI and the API call the same
   `service.py` functions. The engine imports nothing from FastAPI, so it can run without the
   web stack, which is installed only for the `api` extra.
+* **Containers are locked down.**
+  * Both run as non-root users with read-only root filesystems (`tmpfs` only where a
+    process must write) and have healthchecks. Compose starts the dashboard only after the
+    API is healthy.
+  * Ports bind to `127.0.0.1`.
+  * Base images are pinned to exact patch releases, and the API image fails to build if
+    `pip check` finds an inconsistent pin set.
+  * The dashboard's API address is compiled into its rewrites at build time
+    (`BONDENGINE_API_URL` build argument), so the browser never needs to reach the API directly.
 * **Typed response models** (`TermSheet`, `PriceRow`, `AnalyticsRow`, …) define the contract
   the dashboard depends on. A test fails if `TermSheet` and the `Bond` dataclass stop matching.
 
 **Known limits**
-* Cold start generates schedules in-process (~12 µs per coupon period, ~25 s for a 20k-bond
-  universe). At larger scale, precompute schedule arrays when a bond is onboarded and persist them.
+* Cold start generates schedules in-process (5.9 s in Docker, 31.8 s on native Windows, for a
+  20k-bond universe). At larger scale, precompute schedule arrays when a bond is onboarded and
+  persist them; [SUBMISSION.md §7](SUBMISSION.md#7-trade-off-analysis--scalability-limits) sizes the 10× case.
 * Z-spread on callable bonds is to maturity; an option-adjusted spread needs a short-rate model.
 * Floating-rate notes, inflation-linked bonds and sinking funds with random draws are out of scope.
 * `data/holidays/IN.csv` holds fixed-date national holidays only; load the exchange calendar for production use.
