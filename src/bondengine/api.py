@@ -440,7 +440,9 @@ CURVE_GRID = np.round(np.arange(1, 121) * 0.25, 2)          # 3M .. 30Y
 
 def _curve_out(c: ZeroCurve) -> dict:
     t = CURVE_GRID
-    zero, df, fwd = c.zero(t), c.df(t), c.forward(t, t + 0.25)
+    # 3M forward over (t - 3M, t]: stays inside the curve at the long end
+    # (t, t + 3M] would run into flat extrapolation past the last pillar.
+    zero, df, fwd = c.zero(t), c.df(t), c.forward(t - 0.25, t)
     par = [c.par_yield(float(x)) for x in t]
     return {**c.to_dict(), "sampled": [
         {"tenor": float(a), "zero": float(b), "par": float(p), "forward_3m": float(f), "df": float(d)}

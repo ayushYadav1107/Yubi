@@ -170,6 +170,9 @@ def test_reference_curve_reprices_par_pillars(client):
         assert par[tenor] == pytest.approx(rate, abs=1e-12)          # bootstrap is exact on the grid
     dfs = [p["df"] for p in c["sampled"]]
     assert all(b < a for a, b in zip(dfs, dfs[1:])) and len(dfs) == 120
+    # upward-sloping curve: forwards sit above zeros all the way out (no collapse
+    # into flat extrapolation at the long end)
+    assert all(p["forward_3m"] > p["zero"] for p in c["sampled"][1:])
 
 
 def test_custom_curve_build_and_errors(client):
