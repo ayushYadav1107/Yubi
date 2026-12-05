@@ -1,10 +1,28 @@
 [project]
 name = "bondengine"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Deterministic, high-throughput bond pricing engine"
 requires-python = ">=3.11"
 dependencies = ["numpy==2.4.6"]
 
+[project.optional-dependencies]
+api = ["fastapi==0.165.1", "pydantic==2.13.5", "starlette==1.6.0", "uvicorn==0.55.0"]
+test = ["pytest==8.3.4", "httpx==0.29.0"]
+
+[project.scripts]
+bondengine = "bondengine.cli:main"
+
+[build-system]
+requires = ["setuptools==75.6.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "bondengine.__version__"}
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+filterwarnings = ["ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning"]
