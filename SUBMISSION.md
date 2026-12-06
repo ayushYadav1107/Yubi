@@ -2,7 +2,7 @@
 
 **Candidate Name:** Ayush Yadav
 **Institution & Roll Identifier:** VIT Bhopal | 23BAI10006
-**GitHub Repository Link:** https://github.com/ayushYadav1107/Yubi
+**GitHub Repository Link:** https://github.com/ayushYadav1107/parity_bond_engine
 **Target Commit Hash:** `<COMMIT SHA>`
 
 ## 1. Problem Definition
