@@ -1,4 +1,4 @@
-"""Command-line interface:  python -m bondengine <command> [options]
+"""Parity command-line interface:  python -m bondengine <command> [options]
 
 Commands
   price       price quotes (clean price -> yield/YTW, or yield -> price) + risk

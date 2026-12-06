@@ -1,8 +1,8 @@
-# Problem 1 – High-Precision Bond Pricing Engine
+# Problem 1 – High-Precision Bond Pricing Engine (Parity)
 
 **Candidate Name:** Ayush Yadav
 **Institution & Roll Identifier:** VIT | `<ROLL NUMBER>`
-**GitHub Repository Link:** `<REPOSITORY URL>`
+**GitHub Repository Link:** https://github.com/ayushYadav1107/Yubi
 **Target Commit Hash:** `<COMMIT SHA>`
 
 ## 1. Problem Definition
@@ -28,7 +28,7 @@ Every step runs from the CLI, REST API or dashboard; `make run` does it all in D
 
 ## 3. User Interface Design
 
-Next.js 16 / React 19 dashboard with eight pages: overview, pricer, batch, risk, curve builder,
+Parity's Next.js 16 / React 19 dashboard has eight pages: overview, pricer, batch, risk, curve builder,
 term sheets, primary market, performance. Light/dark themes, colour-blind-checked palette, a
 table view behind every chart, Swagger docs for the API.
 

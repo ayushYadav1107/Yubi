@@ -9,8 +9,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "bondengine", template: "%s · bondengine" },
-  description: "Deterministic, high-throughput bond pricing: yields, risk, curve spreads, book building and demand elasticity.",
+  title: { default: "Parity · bond pricing, proven", template: "%s · Parity" },
+  description: "Parity: deterministic, high-throughput bond pricing (yields, risk, curve spreads, book building and demand elasticity), proven against a 50-digit reference.",
+  applicationName: "Parity",
 };
 
 export const viewport: Viewport = {

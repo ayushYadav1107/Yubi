@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/logo.svg" width="84" alt="bondengine logo" />
+<img src="docs/assets/logo.svg" width="84" alt="Parity logo" />
 
-# bondengine
+# Parity
 
 ### High-precision bond pricing, proven to the last digit
 
@@ -10,7 +10,8 @@ A **deterministic, high-throughput fixed-income engine** for Indian and internat
 Term sheets and market quotes in; prices, yields, risk, curve spreads and primary-market demand out.<br/>
 Every number is checked against an independent **50-digit reference implementation**.
 
-<sub>Yubi Engineering Campus Challenge · Problem 1: High-Precision Bond Pricing Engine</sub>
+<sub>Yubi Engineering Campus Challenge · Problem 1: High-Precision Bond Pricing Engine</sub><br/>
+<sub>Python package and CLI: <code>bondengine</code> · dashboard: <code>web/</code></sub>
 
 <br/>
 
@@ -33,7 +34,7 @@ Every number is checked against an independent **50-digit reference implementati
 
 <br/>
 
-<img src="docs/screenshots/overview-dark.png" alt="bondengine dashboard: market overview, dark theme" width="100%" />
+<img src="docs/screenshots/overview-dark.png" alt="Parity dashboard: market overview, dark theme" width="100%" />
 
 </div>
 
@@ -132,7 +133,14 @@ make run
 | API docs (Swagger) | http://localhost:8000/docs |
 | Reports | `./out/` |
 
-Without `make` (for example Windows PowerShell), run the same three steps directly:
+Without `make` (for example Windows PowerShell), one command still builds the image and runs
+the whole pipeline on the sample data, oracle parity check included:
+
+```bash
+docker compose run --rm --build demo   # build + end-to-end pipeline -> ./out (~10 s when cached)
+```
+
+To also start the API and dashboard, run the same three steps `make run` runs:
 
 ```bash
 docker compose build
@@ -275,7 +283,7 @@ cd web && npm test               # dashboard unit tests
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "primaryColor": "#4f46e5", "primaryTextColor": "#ffffff", "cScale0": "#4f46e5", "cScale1": "#a855f7", "cScale2": "#06b6d4", "cScale3": "#10b981", "cScale4": "#f59e0b", "cScale5": "#f43f5e", "cScaleLabel0": "#ffffff", "cScaleLabel1": "#ffffff", "cScaleLabel2": "#ffffff", "cScaleLabel3": "#ffffff", "cScaleLabel4": "#1c1917", "cScaleLabel5": "#ffffff"}}}%%
 mindmap
-  root((bondengine))
+  root((Parity))
     Term sheets
       Fixed · zero · amortising
       Calls · premium redemption

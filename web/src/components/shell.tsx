@@ -46,7 +46,7 @@ function Brand() {
     <Link href="/" className="flex items-center gap-3 px-2">
       <Logo />
       <span className="leading-tight">
-        <span className="block text-[15px] font-semibold tracking-tight text-rail-ink">bondengine</span>
+        <span className="block text-[15px] font-semibold tracking-tight text-rail-ink">Parity</span>
         <span className="block text-[11px] text-rail-ink-2">fixed-income analytics</span>
       </span>
     </Link>

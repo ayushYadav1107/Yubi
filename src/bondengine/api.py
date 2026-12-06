@@ -582,9 +582,10 @@ def create_app(market: Market | None = None) -> FastAPI:
         yield
 
     app = FastAPI(
-        title="bondengine API", version=__version__, lifespan=lifespan,
-        description="Deterministic, high-throughput fixed-income pricing: yields, risk, curve spreads, "
-                    "key-rate durations, scenarios, book building and demand elasticity.",
+        title="Parity API", version=__version__, lifespan=lifespan,
+        description="Parity: deterministic, high-throughput fixed-income pricing (yields, risk, curve spreads, "
+                    "key-rate durations, scenarios, book building and demand elasticity), every number "
+                    "checked against a 50-digit reference.",
         openapi_tags=[{"name": t} for t in
                       ("system", "reference data", "pricing", "analytics", "primary market", "performance")],
     )
