@@ -1,15 +1,14 @@
 "use client";
 
-import { Download, Play, Shuffle } from "lucide-react";
+import { CheckCircle2, Download, Info, Play, ShieldAlert, Shuffle } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import {
-  Badge, Button, Card, CardBody, CardHeader, ErrorNote, Field, Input, Segmented, Stat, StatGrid, Table,
-  Td, Textarea, Th,
+  Badge, Button, Card, CardBody, CardHeader, ErrorNote, Field, Input, Stat, StatGrid, Table, Td, Textarea, Th,
 } from "@/components/ui";
 import { PageHeader } from "@/components/shell";
 import { request, useGet } from "@/lib/api";
-import { compact, day, num, parseQuotesCsv, pct, toCsv } from "@/lib/format";
+import { compact, day, num, parseQuotesCsv, pct, rejectionReason, toCsv } from "@/lib/format";
 import { SAMPLE_DATE, useBonds } from "@/lib/market";
 import type { PriceResponse, QuoteIn, TermSheet } from "@/lib/types";
 
@@ -51,10 +50,9 @@ export function BatchView() {
   const [text, setText] = useState<string | null>(null);
   const [n, setN] = useState("10000");
   const [seed, setSeed] = useState(7);
-  const [result, setResult] = useState<{ res: PriceResponse; ms: number | null; rtt: number } | null>(null);
+  const [result, setResult] = useState<{ res: PriceResponse; ms: number | null; rtt: number; fromSamples: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState<"all" | "errors">("all");
 
   // Until the user edits, the box shows the bundled sample quotes.
   const csv = text ?? (samples.data ? quotesToCsv(samples.data) : "");
@@ -65,8 +63,7 @@ export function BatchView() {
     setError(null);
     try {
       const r = await request<PriceResponse>("/api/v1/price", { quotes: parsed.quotes });
-      setResult({ res: r.data, ms: r.serverMs, rtt: r.roundTripMs });
-      setFilter("all");
+      setResult({ res: r.data, ms: r.serverMs, rtt: r.roundTripMs, fromSamples: text === null });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -92,8 +89,10 @@ export function BatchView() {
     URL.revokeObjectURL(a.href);
   }
 
-  const rows = result?.res.rows ?? [];
-  const shown = (filter === "errors" ? rows.filter((r) => r.error) : rows).slice(0, SHOW_ROWS);
+  // Priced and rejected rows are shown apart; `line` is the row's position in the input.
+  const rows = useMemo(() => (result?.res.rows ?? []).map((r, i) => ({ ...r, line: i + 1 })), [result]);
+  const priced = rows.filter((r) => !r.error);
+  const rejected = rows.filter((r) => r.error);
   const s = result?.res.summary;
 
   return (
@@ -138,8 +137,9 @@ export function BatchView() {
               <Shuffle className="size-4" /> Generate (seed {seed})
             </Button>
             <p className="text-xs leading-relaxed text-ink-2">
-              Some rows fail on purpose: settlements inside a final record-date window, or prices an amortising bond
-              cannot reach. They come back flagged; every other row is still priced.
+              Random settlements and prices include some impossible inputs, such as a settlement inside a final
+              record-date window or a price an amortising bond cannot reach. They appear under Rejected rows; every
+              other row is still priced.
             </p>
           </CardBody>
         </Card>
@@ -150,21 +150,18 @@ export function BatchView() {
       {result && s && (
         <Card className="mt-6">
           <CardHeader
-            title="Results"
-            subtitle={rows.length > SHOW_ROWS ? `Showing the first ${SHOW_ROWS} of ${compact(rows.length)} rows; download for all.` : undefined}
-            action={
-              <div className="flex items-center gap-2">
-                <Segmented label="Row filter" value={filter} onChange={setFilter}
-                           options={[{ value: "all", label: "All" }, { value: "errors", label: `Errors (${s.failed})` }]} />
-                <Button variant="secondary" size="sm" onClick={download}><Download className="size-4" /> CSV</Button>
-              </div>
-            }
+            icon={CheckCircle2}
+            title={`Priced rows (${compact(s.ok)})`}
+            subtitle={priced.length > SHOW_ROWS
+              ? `Showing the first ${SHOW_ROWS} of ${compact(priced.length)}; the CSV download has every row.`
+              : "Yield or price solved by the engine, with yield-to-worst and risk."}
+            action={<Button variant="secondary" size="sm" onClick={download}><Download className="size-4" /> CSV</Button>}
           />
           <CardBody>
             <StatGrid className="lg:grid-cols-5">
-              <Stat label="Rows" value={compact(s.rows)} />
-              <Stat label="Priced" value={compact(s.ok)} caption={`${((s.ok / s.rows) * 100).toFixed(1)}%`} />
-              <Stat label="Row errors" value={compact(s.failed)} caption="isolated, batch unaffected" />
+              <Stat label="Rows in" value={compact(s.rows)} />
+              <Stat label="Priced" value={compact(s.ok)} caption={`${((s.ok / s.rows) * 100).toFixed(1)}% of input`} />
+              <Stat label="Rejected" value={compact(s.failed)} caption={s.failed ? "failed validation, listed below" : "every row passed validation"} />
               <Stat label="Engine time" value={`${s.elapsed_ms.toFixed(1)} ms`} caption={`${compact(s.rows / (s.elapsed_ms / 1000))} rows/s`} />
               <Stat label="Round trip" value={`${result.rtt.toFixed(0)} ms`} caption={result.ms !== null ? `server ${result.ms.toFixed(0)} ms incl. JSON` : undefined} />
             </StatGrid>
@@ -178,28 +175,64 @@ export function BatchView() {
               </tr>
             </thead>
             <tbody>
-              {shown.map((r, i) => (
-                <tr key={i} className={r.error ? "bg-critical/5" : "hover:bg-surface-2/60"}>
+              {priced.slice(0, SHOW_ROWS).map((r) => (
+                <tr key={r.line} className="hover:bg-surface-2/60">
                   <Td className="font-medium">{r.bond_id}</Td>
                   <Td className="num">{day(r.settlement)}</Td>
                   <Td>{r.input ? <Badge>{r.input}</Badge> : "–"}</Td>
-                  {r.error ? (
-                    <Td colSpan={7} className="whitespace-normal"><Badge tone="critical">error</Badge> <span className="ml-2 text-xs text-ink">{r.error}</span></Td>
-                  ) : (
-                    <>
-                      <Td align="right">{num(r.clean, 4)}</Td>
-                      <Td align="right">{num(r.accrued, 4)}</Td>
-                      <Td align="right">{pct(r.yield, 4)}</Td>
-                      <Td align="right">{r.yield_to_worst !== null ? pct(r.yield_to_worst, 4) : "–"}</Td>
-                      <Td align="right">{num(r.modified, 3)}</Td>
-                      <Td align="right">{num(r.convexity, 2)}</Td>
-                      <Td align="right">{num(r.dv01, 5)}</Td>
-                    </>
-                  )}
+                  <Td align="right">{num(r.clean, 4)}</Td>
+                  <Td align="right">{num(r.accrued, 4)}</Td>
+                  <Td align="right">{pct(r.yield, 4)}</Td>
+                  <Td align="right">{r.yield_to_worst !== null ? pct(r.yield_to_worst, 4) : "–"}</Td>
+                  <Td align="right">{num(r.modified, 3)}</Td>
+                  <Td align="right">{num(r.convexity, 2)}</Td>
+                  <Td align="right">{num(r.dv01, 5)}</Td>
                 </tr>
               ))}
             </tbody>
           </Table>
+        </Card>
+      )}
+
+      {result && s && rejected.length > 0 && (
+        <Card className="mt-6">
+          <CardHeader
+            icon={ShieldAlert}
+            title={`Rejected rows (${compact(rejected.length)})`}
+            subtitle={`Inputs the engine refused, each with its reason. Validation is per row, so the other ${compact(s.ok)} rows priced normally.`}
+          />
+          {result.fromSamples && (
+            <CardBody className="pb-3">
+              <div className="flex items-start gap-2 rounded-lg border border-accent/20 bg-accent-wash px-3 py-2 text-xs leading-relaxed text-ink">
+                <Info className="mt-0.5 size-3.5 shrink-0 text-accent-ink" aria-hidden />
+                <span>
+                  <b>Expected.</b> The sample file includes these rows on purpose, a settlement after maturity and a bond
+                  that is not in the registry, to show that bad input is caught row by row instead of failing the batch.
+                </span>
+              </div>
+            </CardBody>
+          )}
+          <Table>
+            <thead>
+              <tr><Th align="right">Line</Th><Th>Bond</Th><Th>Settlement</Th><Th>Reason</Th><Th>Engine message</Th></tr>
+            </thead>
+            <tbody>
+              {rejected.slice(0, SHOW_ROWS).map((r) => (
+                <tr key={r.line}>
+                  <Td align="right" className="text-ink-2">{r.line}</Td>
+                  <Td className="font-medium">{r.bond_id}</Td>
+                  <Td className="num">{day(r.settlement)}</Td>
+                  <Td><Badge tone="warning">{rejectionReason(r.error as string)}</Badge></Td>
+                  <Td className="font-mono text-xs whitespace-normal text-ink-2">{r.error}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+          {rejected.length > SHOW_ROWS && (
+            <CardBody className="pt-3 text-xs text-ink-2">
+              Showing the first {SHOW_ROWS} of {compact(rejected.length)}; the CSV download has every row with its error.
+            </CardBody>
+          )}
         </Card>
       )}
     </>

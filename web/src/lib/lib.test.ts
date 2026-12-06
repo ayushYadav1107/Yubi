@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { describeError } from "./api";
-import { bp, niceBound, parseQuotesCsv, pct, toCsv } from "./format";
+import { bp, niceBound, parseQuotesCsv, pct, rejectionReason, toCsv } from "./format";
 
 describe("parseQuotesCsv", () => {
   it("reads header, decimal and percent yields, prices, and default settlement", () => {
@@ -67,5 +67,14 @@ describe("formatting", () => {
   it("toCsv flattens nested objects and quotes awkward cells", () => {
     const csv = toCsv([{ id: "a,b", krd: { "2y": 1.5 }, note: 'say "hi"' }, { id: "c", extra: null }]);
     expect(csv.split("\n")).toEqual(['id,krd.2y,note,extra', '"a,b",1.5,"say ""hi""",', "c,,,"]);
+  });
+});
+
+describe("rejectionReason", () => {
+  it("maps engine messages to plain categories, with a fallback", () => {
+    expect(rejectionReason("unknown bond_id 'X'")).toBe("Unknown bond");
+    expect(rejectionReason("GS-718-2033: settlement 2040-01-01 is on/after redemption")).toBe("Settles after maturity");
+    expect(rejectionReason("price 5 implies a yield above 10")).toBe("Price out of range");
+    expect(rejectionReason("something new")).toBe("Rejected");
   });
 });

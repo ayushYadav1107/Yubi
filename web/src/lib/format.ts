@@ -122,3 +122,18 @@ export function toCsv(rows: Record<string, unknown>[]): string {
   };
   return [cols.join(","), ...flat.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
 }
+
+/** Plain-language category for a row the engine rejected (the engine's message stays the detail). */
+const REJECTIONS: [RegExp, string][] = [
+  [/unknown bond_id/, "Unknown bond"],
+  [/before issue/, "Settles before issue"],
+  [/on\/after redemption/, "Settles after maturity"],
+  [/after the final/, "Inside final record window"],
+  [/no future cash flows/, "No remaining cash flows"],
+  [/implies a yield (above|below)/, "Price out of range"],
+  [/must be positive/, "Invalid price"],
+];
+
+export function rejectionReason(message: string): string {
+  return REJECTIONS.find(([re]) => re.test(message))?.[1] ?? "Rejected";
+}
