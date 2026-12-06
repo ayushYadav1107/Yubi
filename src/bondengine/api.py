@@ -17,6 +17,7 @@ Configuration (environment variables):
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -25,6 +26,7 @@ import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
@@ -72,12 +74,16 @@ class Market:
     bids: list[dm.Bid]
     quotes: list[svc.Quote]
     loaded_at: datetime
+    curve_source: dict | None = None      # the quoted points the curve was built from
 
 
 def load_market() -> Market:
     bonds = {b.bond_id: b for b in load_bonds(_env_path("bonds"))}
-    return Market(bonds, load_curve(_env_path("curve")), dm.load_bids(_env_path("bids")),
-                  svc.load_quotes(_env_path("quotes")), datetime.now(timezone.utc))
+    curve_path = _env_path("curve")
+    curve = load_curve(curve_path)                      # validates; errors name the file
+    source = json.loads(Path(curve_path).read_text(encoding="utf-8"))
+    return Market(bonds, curve, dm.load_bids(_env_path("bids")),
+                  svc.load_quotes(_env_path("quotes")), datetime.now(timezone.utc), source)
 
 
 # ===================================================================== models
@@ -300,6 +306,7 @@ class CurveResponse(_Out):
     interpolation: Interp
     points: list[CurveNode]
     sampled: list[CurveSample]
+    source: CurveIn | None = Field(None, description="the quoted points the curve was built from")
 
 
 class AllotmentOut(_Out):
@@ -438,13 +445,14 @@ def _summary(rows: list[dict], t0: float) -> dict:
 CURVE_GRID = np.round(np.arange(1, 121) * 0.25, 2)          # 3M .. 30Y
 
 
-def _curve_out(c: ZeroCurve) -> dict:
+def _curve_out(c: ZeroCurve, source: dict | None = None) -> dict:
     t = CURVE_GRID
     # 3M forward over (t - 3M, t]: stays inside the curve at the long end
     # (t, t + 3M] would run into flat extrapolation past the last pillar.
     zero, df, fwd = c.zero(t), c.df(t), c.forward(t - 0.25, t)
     par = [c.par_yield(float(x)) for x in t]
-    return {**c.to_dict(), "sampled": [
+    src = {k: v for k, v in source.items() if k in CurveIn.model_fields} if source else None
+    return {**c.to_dict(), "source": src, "sampled": [
         {"tenor": float(a), "zero": float(b), "par": float(p), "forward_3m": float(f), "df": float(d)}
         for a, b, p, f, d in zip(t, zero, par, fwd, df)]}
 
@@ -495,13 +503,14 @@ def bond_profile(bond_id: str, request: Request, settlement: date,
 @api.get("/curve", response_model=CurveResponse, tags=["reference data"],
          summary="Reference zero curve with zero, par, 3M-forward and discount factors on a 3M grid")
 def get_curve(request: Request) -> dict:
-    return _curve_out(_market(request).curve)
+    m = _market(request)
+    return _curve_out(m.curve, m.curve_source)
 
 
 @api.post("/curve", response_model=CurveResponse, tags=["analytics"],
           summary="Bootstrap a custom par (or load a zero) curve and sample it")
 def build_curve(body: CurveIn) -> dict:
-    return _curve_out(curve_from_dict(body.model_dump()))
+    return _curve_out(curve_from_dict(body.model_dump()), body.model_dump(mode="json"))
 
 
 @api.get("/samples/quotes", response_model=list[QuoteIn], response_model_exclude_none=True,

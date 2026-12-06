@@ -9,8 +9,9 @@ import { BondPicker } from "@/components/bond-picker";
 import { axisProps, ChartPanel, DataTable, gridProps, series, type TipPayload, TooltipCard } from "@/components/charts";
 import { ScheduleChart } from "@/components/schedule-chart";
 import {
-  Badge, Card, CardBody, CardHeader, ErrorNote, Field, Input, PageHeader, Segmented, Skeleton, Stat, StatGrid,
+  Badge, Card, CardBody, CardHeader, ErrorNote, Field, Input, Segmented, Skeleton, Stat, StatGrid,
 } from "@/components/ui";
+import { PageHeader } from "@/components/shell";
 import { useDebounced, useGet, usePost } from "@/lib/api";
 import { day, num, pct } from "@/lib/format";
 import { features, SAMPLE_DATE, useBonds } from "@/lib/market";

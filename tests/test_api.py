@@ -3,6 +3,7 @@ mapping and middleware behaviour."""
 import dataclasses
 import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -173,6 +174,16 @@ def test_reference_curve_reprices_par_pillars(client):
     # upward-sloping curve: forwards sit above zeros all the way out (no collapse
     # into flat extrapolation at the long end)
     assert all(p["forward_3m"] > p["zero"] for p in c["sampled"][1:])
+
+
+def test_curve_source_round_trips(client):
+    # The editor starts from `source`; posting it back unchanged must rebuild the same curve.
+    # (Sampled par at 3M is a coupon-bond par rate, not the quoted bill yield.)
+    ref = client.get(f"{V1}/curve").json()
+    quoted = json.loads(Path(DEFAULTS["curve"]).read_text(encoding="utf-8"))["points"]
+    assert [(p["tenor"], p["rate"]) for p in ref["source"]["points"]] == [(p["tenor"], p["rate"]) for p in quoted]
+    rebuilt = client.post(f"{V1}/curve", json=ref["source"]).json()
+    assert rebuilt["points"] == ref["points"] and rebuilt["source"]["points"] == ref["source"]["points"]
 
 
 def test_custom_curve_build_and_errors(client):

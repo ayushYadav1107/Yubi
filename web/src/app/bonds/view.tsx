@@ -4,7 +4,8 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 
 import { ScheduleChart } from "@/components/schedule-chart";
-import { Badge, Card, CardBody, CardHeader, cn, ErrorNote, Input, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Card, CardBody, CardHeader, cn, ErrorNote, Input, Skeleton } from "@/components/ui";
+import { PageHeader } from "@/components/shell";
 import { useGet } from "@/lib/api";
 import { day, num, pct, yearsBetween } from "@/lib/format";
 import { features, useBonds } from "@/lib/market";

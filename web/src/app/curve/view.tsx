@@ -6,8 +6,9 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 
 import { axisProps, ChartPanel, DataTable, gridProps, Legend, series, type TipPayload, TooltipCard } from "@/components/charts";
 import {
-  Button, Card, CardBody, CardHeader, ErrorNote, Field, Input, PageHeader, Select, Skeleton, Table, Td, Th,
+  Button, Card, CardBody, CardHeader, ErrorNote, Field, Input, Select, Skeleton, Table, Td, Th,
 } from "@/components/ui";
+import { PageHeader } from "@/components/shell";
 import { useDebounced, useGet, usePost } from "@/lib/api";
 import { bp, pct } from "@/lib/format";
 import type { AnalyticsResponse, CurveIn, CurveResponse, Meta, QuoteIn } from "@/lib/types";
@@ -59,9 +60,12 @@ export function CurveView() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [interp, setInterp] = useState("MONOTONE_CUBIC");
 
-  // Start from the reference curve's own par yields at the standard pillars.
+  // Start from the quotes the reference curve was built from, so an untouched editor rebuilds
+  // the same curve. (Sampled par below one coupon period is a coupon-bond rate, not the bill quote.)
   const initial = useMemo<Row[] | null>(() => {
     if (!ref.data) return null;
+    const src = ref.data.source;
+    if (src?.type === "par") return src.points.map((p) => ({ tenor: String(p.tenor), rate: (p.rate * 100).toFixed(3) }));
     const par = new Map(ref.data.sampled.map((s) => [s.tenor, s.par]));
     return PILLARS.map((t) => ({ tenor: tenorLabel(t), rate: ((par.get(t) ?? 0) * 100).toFixed(3) }));
   }, [ref.data]);

@@ -7,7 +7,8 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import {
   axisProps, ChartPanel, DataTable, endLabel, gridProps, paddedDomain, series, type TipPayload, TooltipCard,
 } from "@/components/charts";
-import { Button, Card, CardBody, CardHeader, ErrorNote, PageHeader, Segmented, Stat, StatGrid } from "@/components/ui";
+import { Button, Card, CardBody, CardHeader, ErrorNote, Segmented, Stat, StatGrid } from "@/components/ui";
+import { PageHeader } from "@/components/shell";
 import { request } from "@/lib/api";
 import { compact, num } from "@/lib/format";
 import { SAMPLE_DATE } from "@/lib/market";

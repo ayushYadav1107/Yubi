@@ -48,7 +48,7 @@ the oracle; one service layer serves the CLI, FastAPI and the dashboard.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
-Proven by 1,223 pytest and 15 Vitest tests:
+Proven by 1,225 pytest and 15 Vitest tests:
 
 - Engine = oracle on random bonds over every convention (measured: price 3e-14, yield 4e-13).
 - Results bit-identical alone, in a batch, shuffled or repeated.

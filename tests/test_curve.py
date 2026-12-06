@@ -64,11 +64,27 @@ def test_bootstrap_reprices_par_curve(interp):
     pars = [0.056, 0.057, 0.058, 0.0595, 0.0605, 0.062, 0.063, 0.064, 0.0655, 0.0685]
     c = bootstrap_par(tenors, pars, freq=2, interp=interp)
     grid = np.arange(1, 61) / 2
-    expected = np.interp(grid, [parse_tenor(t) for t in tenors], pars)
+    x = [parse_tenor(t) for t in tenors]
+    if interp == Interp.MONOTONE_CUBIC:
+        expected = ZeroCurve(np.array(x), np.array(pars), interp).zero(grid)
+    else:
+        expected = np.interp(grid, x, pars)
     got = np.array([c.par_yield(t, 2) for t in grid])
     np.testing.assert_allclose(got, expected, rtol=0, atol=1e-13)   # every par bond prices to 100
+    for t, p in zip(x[2:], pars[2:]):                                 # quoted pillars exactly
+        assert c.par_yield(t, 2) == pytest.approx(p, abs=1e-13)
     # 3M bill: DF = (1 + y/2)^(-0.5)
     assert c.df(0.25) == pytest.approx((1 + 0.056 / 2) ** (-0.5), abs=1e-15)
+
+
+def test_bootstrapped_forwards_have_no_steps_at_pillars():
+    # Linear par interpolation made the sample curve's 3M forward jump 11bp at the 14Y
+    # pillar; monotone-cubic par interpolation keeps month-on-month moves small.
+    c = load_curve("data/curves/IN_GSEC_PAR.json")
+    t = np.arange(0.5, 30 + 1e-9, 1 / 12)
+    f = c.forward(t - 0.25, t)
+    assert np.abs(np.diff(f)).max() < 5e-4
+    assert np.all(f > c.zero(t))                                       # upward curve
 
 
 def test_bootstrap_rejects_inverted_into_negative_df():

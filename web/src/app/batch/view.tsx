@@ -4,9 +4,10 @@ import { Download, Play, Shuffle } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import {
-  Badge, Button, Card, CardBody, CardHeader, ErrorNote, Field, Input, PageHeader, Segmented, Stat, StatGrid, Table,
+  Badge, Button, Card, CardBody, CardHeader, ErrorNote, Field, Input, Segmented, Stat, StatGrid, Table,
   Td, Textarea, Th,
 } from "@/components/ui";
+import { PageHeader } from "@/components/shell";
 import { request, useGet } from "@/lib/api";
 import { compact, day, num, parseQuotesCsv, pct, toCsv } from "@/lib/format";
 import { SAMPLE_DATE, useBonds } from "@/lib/market";

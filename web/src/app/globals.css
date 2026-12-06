@@ -4,21 +4,39 @@
    so the toggle and the OS preference resolve to one source of truth. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Tokens: the data-viz reference palette (validated light + dark steps).
+/* Tokens. Chart series use the validated data-viz palette (light + dark steps);
+   the brand gradient is for chrome only and never encodes data.
    Components reference roles, never raw hex. */
 :root {
   color-scheme: light;
-  --page: #f6f7f9;
+  --page: #f4f5fb;
   --surface: #ffffff;
-  --surface-2: #f3f4f6;
-  --ink: #191919;
-  --ink-2: #666666;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --border: rgba(11, 11, 11, 0.1);
-  --accent: #257de0;
-  --accent-ink: #1b64be;
-  --accent-wash: rgba(37, 125, 224, 0.1);
+  --surface-2: #f1f2f8;
+  --ink: #14151f;
+  --ink-2: #5f6275;
+  --grid: #e7e8ef;
+  --axis: #c3c5d1;
+  --border: rgba(20, 21, 40, 0.09);
+  --accent: #5b5bf0;
+  --accent-ink: #4338ca;
+  --accent-wash: rgba(91, 91, 240, 0.1);
+
+  --brand-1: #6366f1;
+  --brand-2: #a855f7;
+  --brand-3: #06b6d4;
+  --brand: linear-gradient(120deg, var(--brand-1), var(--brand-2) 50%, var(--brand-3));
+  --aurora-1: rgba(99, 102, 241, 0.16);
+  --aurora-2: rgba(6, 182, 212, 0.12);
+  --aurora-3: rgba(168, 85, 247, 0.1);
+  --shadow-card: 0 1px 2px rgba(20, 21, 40, 0.04), 0 12px 32px -16px rgba(20, 21, 40, 0.18);
+  --glow: 0 10px 28px -10px rgba(99, 102, 241, 0.6);
+
+  /* The sidebar is a dark "rail" in both themes. */
+  --rail: #0a0c1b;
+  --rail-2: #12152b;
+  --rail-ink: #e9eaf5;
+  --rail-ink-2: #8d90ab;
+  --rail-line: rgba(255, 255, 255, 0.07);
 
   --series-1: #257de0; /* blue    */
   --series-2: #f47230; /* orange  */
@@ -39,17 +57,26 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: #0b0b0b;
-  --surface: #191919;
-  --surface-2: #222222;
-  --ink: #efefef;
-  --ink-2: #9c9c9c;
-  --grid: #303030;
-  --axis: #474747;
-  --border: rgba(255, 255, 255, 0.1);
-  --accent: #338ced;
-  --accent-ink: #84b9f3;
-  --accent-wash: rgba(51, 140, 237, 0.14);
+  --page: #070811;
+  --surface: #11131f;
+  --surface-2: #1a1d2c;
+  --ink: #eef0f7;
+  --ink-2: #9b9eb5;
+  --grid: #262a3b;
+  --axis: #41465c;
+  --border: rgba(255, 255, 255, 0.08);
+  --accent: #8b8cf8;
+  --accent-ink: #a5a6fb;
+  --accent-wash: rgba(139, 140, 248, 0.14);
+
+  --aurora-1: rgba(99, 102, 241, 0.2);
+  --aurora-2: rgba(6, 182, 212, 0.1);
+  --aurora-3: rgba(168, 85, 247, 0.14);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px -20px rgba(0, 0, 0, 0.7);
+  --glow: 0 10px 30px -8px rgba(129, 120, 255, 0.55);
+
+  --rail: #06070f;
+  --rail-2: #0d0f1e;
 
   --series-1: #338ced;
   --series-2: #e76624;
@@ -80,6 +107,13 @@
   --color-warning: var(--warning);
   --color-serious: var(--serious);
   --color-critical: var(--critical);
+  --color-rail: var(--rail);
+  --color-rail-2: var(--rail-2);
+  --color-rail-ink: var(--rail-ink);
+  --color-rail-ink-2: var(--rail-ink-2);
+  --color-rail-line: var(--rail-line);
+  --shadow-card: var(--shadow-card);
+  --shadow-glow: var(--glow);
   --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
@@ -89,9 +123,90 @@ body {
   color: var(--ink);
 }
 
+/* Aurora: soft colour fields behind the content, fixed so they do not scroll. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(56rem 36rem at 88% -8%, var(--aurora-1), transparent 62%),
+    radial-gradient(44rem 30rem at 28% -6%, var(--aurora-2), transparent 60%),
+    radial-gradient(40rem 32rem at 70% 108%, var(--aurora-3), transparent 60%);
+}
+
 /* Numbers in columns align; standalone figures keep proportional digits. */
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+.bg-brand {
+  background-image: var(--brand);
+}
+
+.text-brand {
+  background-image: var(--brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Hairline that fades out at both ends. */
+.rule-fade {
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+}
+
+/* ------------------------------------------------------------------ motion */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ticker {
+  to { transform: translateX(-50%); }
+}
+@keyframes ping-soft {
+  0% { transform: scale(1); opacity: 0.6; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(3%, -4%, 0) scale(1.08); }
+}
+
+/* Page sections enter one after another. */
+.rise > * {
+  animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.rise > *:nth-child(2) { animation-delay: 60ms; }
+.rise > *:nth-child(3) { animation-delay: 120ms; }
+.rise > *:nth-child(4) { animation-delay: 180ms; }
+.rise > *:nth-child(5) { animation-delay: 240ms; }
+.rise > *:nth-child(n + 6) { animation-delay: 300ms; }
+
+.ticker-track {
+  animation: ticker 60s linear infinite;
+}
+.ticker:hover .ticker-track {
+  animation-play-state: paused;
+}
+.ping-soft {
+  animation: ping-soft 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.drift {
+  animation: drift 14s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Recharts: recessive chrome, no focus box around the svg on click. */
@@ -102,4 +217,10 @@ body {
 
 ::selection {
   background: var(--accent-wash);
+}
+
+/* Thin, theme-aware scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--axis) transparent;
 }

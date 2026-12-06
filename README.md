@@ -1,19 +1,89 @@
-# Bond Pricing Engine — Yubi Engineering Campus Challenge (Problem 1)
+<div align="center">
 
-A **deterministic, high-throughput fixed-income pricing engine** for Indian and international bonds.
-It turns term sheets and market quotes into prices, yields, risk, curve spreads and
-primary-market demand analytics — and proves its own numbers against an independent
-50-digit reference implementation.
+<img src="docs/assets/logo.svg" width="84" alt="bondengine logo" />
+
+# bondengine
+
+### High-precision bond pricing, proven to the last digit
+
+A **deterministic, high-throughput fixed-income engine** for Indian and international bonds.<br/>
+Term sheets and market quotes in; prices, yields, risk, curve spreads and primary-market demand out.<br/>
+Every number is checked against an independent **50-digit reference implementation**.
+
+<sub>Yubi Engineering Campus Challenge · Problem 1: High-Precision Bond Pricing Engine</sub>
+
+<br/>
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-2.4.6-013243?style=for-the-badge&logo=numpy&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+
+![Tests](https://img.shields.io/badge/tests-1%2C225%20passed-22c55e?style=flat-square)
+![Oracle parity](https://img.shields.io/badge/oracle%20parity-50%20digits-8b5cf6?style=flat-square)
+![Throughput](https://img.shields.io/badge/throughput-2.25M%20prices%2Fs-f59e0b?style=flat-square)
+![Deterministic](https://img.shields.io/badge/results-bit--identical-06b6d4?style=flat-square)
+![One command](https://img.shields.io/badge/run-make%20run-6366f1?style=flat-square)
+
+**[Quick start](#1-quick-start)** · **[Architecture](#3-architecture--execution-flow)** · **[Math](#5-mathematical-formulation)** · **[Invariants](#6-invariants--how-they-are-proven)** · **[Benchmarks](#7-performance)** · **[API](#9-http-api)** · **[Dashboard](#10-dashboard)** · **[Write-up](SUBMISSION.md)**
+
+<br/>
+
+<img src="docs/screenshots/overview-dark.png" alt="bondengine dashboard: market overview, dark theme" width="100%" />
+
+</div>
+
+<br/>
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🎯 Exact</h3>
+      Engine vs 50-digit <code>Decimal</code> oracle on random bonds over every convention:
+      dirty price within <b>3e-14</b>, yield within <b>4e-13</b>.
+    </td>
+    <td width="33%" valign="top">
+      <h3>⚡ Fast</h3>
+      <b>2.25M</b> prices/s and <b>367k</b> yield solves/s on one laptop core, over a flat
+      NumPy cash-flow book of 1.74M flows.
+    </td>
+    <td width="33%" valign="top">
+      <h3>🔁 Deterministic</h3>
+      Bit-identical results whether a bond is priced alone, in a 100k batch, shuffled or
+      repeated. Enforced by tests.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>🏛️ Real conventions</h3>
+      SEBI ACT/ACT and XIRR, ICMA, ISDA, 30/360, holiday rolls, stubs, record dates, calls,
+      amortisation, premium redemption.
+    </td>
+    <td valign="top">
+      <h3>📈 Market &amp; demand</h3>
+      Par-curve bootstrapping, Z/G-spreads, analytic key-rate durations, scenario P&amp;L,
+      book building and price elasticity of demand.
+    </td>
+    <td valign="top">
+      <h3>🚀 Production-shaped</h3>
+      Typed REST API, Next.js dashboard, hardened containers, pinned dependencies, and
+      <code>make run</code> end to end in ~25 s.
+    </td>
+  </tr>
+</table>
 
 | | |
 |---|---|
-| **Problem** | 1 — High-Precision Bond Pricing Engine |
 | **Language / runtime** | Python 3.11+, NumPy 2.4.6 (the engine's only dependency); FastAPI + uvicorn for the HTTP API |
-| **Tests** | 1,223 automated tests (unit, edge-case, property/invariant, oracle-parity, statistical calibration, API contract) |
+| **Tests** | 1,225 Python tests (unit, edge-case, property/invariant, oracle-parity, statistical calibration, API contract) + 15 dashboard tests |
 | **Precision** | engine vs 50-digit oracle: dirty price ≤ 3e-14, yield ≤ 4e-13 (`bondengine verify`) |
-| **Throughput** | ~2.2M prices/s, ~367k yield solves/s on a laptop in Docker (100k instruments, 1.7M cash flows) |
+| **Throughput** | ~2.25M prices/s, ~367k yield solves/s on a laptop in Docker (100k instruments, 1.74M cash flows) |
 | **HTTP API** | typed REST API with OpenAPI docs: `python -m bondengine serve` → http://127.0.0.1:8000/docs |
-| **Dashboard** | Next.js 16 + React 19 + TypeScript + Tailwind 4 + Recharts: 8 pages, light/dark themes, accessible charts (`web/`) |
+| **Dashboard** | Next.js 16 + React 19 + TypeScript + Tailwind 4 + Recharts: 8 pages, command palette, light/dark themes, accessible charts (`web/`) |
 | **One command** | `make run`: builds, runs the end-to-end pipeline (7.5 s) and starts API + dashboard |
 | **Write-up** | [SUBMISSION.md](SUBMISSION.md): approach, invariants, benchmarks, scaling limits, AI audit log |
 
@@ -70,6 +140,34 @@ docker compose run --rm demo           # pipeline -> ./out
 docker compose up -d --wait api web    # API + dashboard, healthy
 ```
 
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "lineColor": "#8b8fa8", "edgeLabelBackground": "#eef2ff", "clusterBkg": "#f8f7ff", "clusterBorder": "#c7c9f9"}}}%%
+flowchart LR
+    MR(["▶️ make run"]) --> BLD["🏗️ docker compose build<br/><small>API image: pip install + pip check<br/>web image: lint · test · typecheck · build</small>"]
+    BLD --> DEMO["🧪 demo (one-shot)<br/><small>price · analytics · schedule · book build<br/>elasticity · oracle parity · benchmark</small>"]
+    DEMO -->|"parity PASS"| UP["🚦 up --wait api web"]
+    DEMO -.->|"parity FAIL → stop"| X(["⛔"])
+    DEMO --> OUT[("📁 ./out<br/><small>CSV + JSON reports</small>")]
+
+    subgraph STACK["🐳 Running stack · non-root · read-only FS · healthchecks"]
+        direction LR
+        WEB["✨ web :3000<br/><small>Next.js standalone</small>"] -->|"rewrites /api/v1/*"| API["🌐 api :8000<br/><small>uvicorn · 2 workers</small>"]
+    end
+    UP --> STACK
+    USER(["🧑‍💻 Browser"]) -->|"localhost:3000"| WEB
+
+    classDef go fill:#4f46e5,stroke:#312e81,color:#fff
+    classDef step fill:#ede9fe,stroke:#7c3aed,color:#3b0764
+    classDef run fill:#06b6d4,stroke:#0e7490,color:#fff
+    classDef data fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    classDef bad fill:#f43f5e,stroke:#9f1239,color:#fff
+    class MR,USER go
+    class BLD,DEMO,UP step
+    class WEB,API run
+    class OUT data
+    class X bad
+```
+
 Measured on the development laptop (16 cores, Docker Desktop):
 
 | Step | Time |
@@ -84,7 +182,7 @@ build steps (lint, unit tests, typecheck, Next.js build, image export) take abou
 on a typical broadband connection the first `make run` finishes in about a minute. To keep
 the first `make run` short on a slow link, run `make build` ahead of time.
 
-Other targets: `make test` (all 1,223 Python tests in the image), `make verify` (oracle
+Other targets: `make test` (all 1,225 Python tests in the image), `make verify` (oracle
 parity on 500 random bonds), `make bench` (100k instruments), `make logs`, `make down`,
 `make clean`, and `make help` for the full list.
 
@@ -174,61 +272,108 @@ cd web && npm test               # dashboard unit tests
 | **Demand** | Electronic-book **book building** (yield-time priority or pro-rata, lots, green shoe, max yield); **price elasticity of demand** by log-log OLS with HC1 robust errors; **clearing yield** for an issue size with uncertainty bands. |
 | **Verification** | Independent `Decimal`/`Fraction` oracle; parity, determinism and invariant tests; `bondengine verify` re-proves parity on demand. |
 
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "primaryColor": "#4f46e5", "primaryTextColor": "#ffffff", "cScale0": "#4f46e5", "cScale1": "#a855f7", "cScale2": "#06b6d4", "cScale3": "#10b981", "cScale4": "#f59e0b", "cScale5": "#f43f5e", "cScaleLabel0": "#ffffff", "cScaleLabel1": "#ffffff", "cScaleLabel2": "#ffffff", "cScaleLabel3": "#ffffff", "cScaleLabel4": "#1c1917", "cScaleLabel5": "#ffffff"}}}%%
+mindmap
+  root((bondengine))
+    Term sheets
+      Fixed · zero · amortising
+      Calls · premium redemption
+      Market presets
+    Schedules
+      Stubs · EOM rule
+      Holiday rolls
+      SEBI rules · record dates
+    Pricing
+      Price ⇄ yield
+      Yield to worst
+      STREET · SEBI XIRR
+    Risk & curves
+      Duration · convexity · DV01
+      Bootstrap · 3 interpolators
+      Z/G-spread · KRDs · scenarios
+    Demand
+      Book building
+      Elasticity fit
+      Clearing yield ± band
+    Proof
+      50-digit oracle
+      Invariant tests
+      Bit-identical batches
+```
+
 ---
 
 ## 3. Architecture & execution flow
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "fontSize": "14px", "lineColor": "#8b8fa8", "edgeLabelBackground": "#eef2ff", "clusterBkg": "#f8f7ff", "clusterBorder": "#c7c9f9"}}}%%
 flowchart LR
-    subgraph Inputs
-        TS[Term sheets JSON]
-        Q[Quotes CSV]
-        C[Curve JSON]
-        B[Bid book CSV]
-        H[Holiday calendars CSV]
+    subgraph IN["📥 Inputs (data, not code)"]
+        direction TB
+        TS["📄 Term sheets<br/><small>JSON</small>"]
+        Q["💹 Quotes<br/><small>CSV</small>"]
+        C["📈 Par / zero curve<br/><small>JSON</small>"]
+        B["🧾 Bid book<br/><small>CSV</small>"]
+        H["📅 Holiday calendars<br/><small>CSV</small>"]
     end
 
-    subgraph Domain["Domain layer (pure, cached)"]
-        DC[daycount.py]
-        CAL[calendar.py]
-        T[termsheet.py<br/>Bond + presets]
-        S[schedule.py<br/>periods, accrued, settlement]
+    subgraph DOM["🧩 Domain layer · pure functions, memoised"]
+        direction TB
+        DC["daycount.py<br/><small>7 conventions incl. SEBI</small>"]
+        CAL["calendar.py<br/><small>rolls · T+n</small>"]
+        T["termsheet.py<br/><small>Bond + market presets</small>"]
+        S["schedule.py<br/><small>periods · accrued · settlement</small>"]
     end
 
-    subgraph Compute["Compute layer"]
-        E[engine.py<br/>flatten → Book → NumPy kernels]
-        R[reference.py<br/>50-digit oracle]
-        CV[curve.py]
-        SP[spreads.py<br/>Z/G spread, KRD, scenarios]
-        D[demand.py<br/>book build, elasticity]
+    subgraph CMP["⚙️ Compute layer"]
+        direction TB
+        E["engine.py<br/><small>flat Book → NumPy kernels<br/>vectorised Newton</small>"]
+        R["reference.py<br/><small>50-digit Decimal oracle</small>"]
+        CV["curve.py<br/><small>bootstrap · interpolation</small>"]
+        SP["spreads.py<br/><small>Z/G-spread · KRD · scenarios</small>"]
+        D["demand.py<br/><small>book build · elasticity</small>"]
     end
 
-    SV[service.py<br/>JSON-safe use cases]
-    CLI[cli.py<br/>python -m bondengine]
-    API[api.py<br/>FastAPI /api/v1 + OpenAPI]
-    WEB[web/ Next.js dashboard<br/>same-origin proxy → API]
+    SV{{"🔌 service.py<br/><small>JSON-safe use cases</small>"}}
+
+    subgraph OUT["🖥️ Interfaces"]
+        direction TB
+        CLI["⌨️ cli.py<br/><small>python -m bondengine</small>"]
+        API["🌐 api.py<br/><small>FastAPI /api/v1 + OpenAPI</small>"]
+        WEB["✨ web/<br/><small>Next.js dashboard</small>"]
+    end
 
     TS --> T
     H --> CAL
-    DC --> S
-    CAL --> S
-    T --> S
-    S --> E
-    S --> R
-    C --> CV
-    CV --> SP
-    E --> SP
-    E --> D
+    DC & CAL & T --> S
+    S --> E & R
+    C --> CV --> SP
+    E --> SP & D
     B --> D
     Q --> SV
-    E --> SV
-    SP --> SV
-    D --> SV
-    SV --> CLI
-    SV --> API
-    API -->|JSON over HTTP| WEB
-    R -. parity tests / verify .- E
+    E & SP & D --> SV
+    SV --> CLI & API
+    API ==>|"JSON over same-origin proxy"| WEB
+    R -.->|"parity tests · verify"| E
+
+    classDef input fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e,stroke-width:1.5px
+    classDef domain fill:#ede9fe,stroke:#7c3aed,color:#3b0764,stroke-width:1.5px
+    classDef compute fill:#4f46e5,stroke:#312e81,color:#ffffff,stroke-width:1.5px
+    classDef oracle fill:#a855f7,stroke:#6b21a8,color:#ffffff,stroke-width:1.5px
+    classDef service fill:#f59e0b,stroke:#b45309,color:#1c1917,stroke-width:2px
+    classDef iface fill:#06b6d4,stroke:#0e7490,color:#ffffff,stroke-width:1.5px
+    class TS,Q,C,B,H input
+    class DC,CAL,T,S domain
+    class E,CV,SP,D compute
+    class R oracle
+    class SV service
+    class CLI,API,WEB iface
 ```
+
+**Layering rules.** Arrows only point right: the domain layer knows nothing about NumPy,
+the compute layer knows nothing about HTTP, and the CLI, API and dashboard are thin
+adapters over `service.py`. That is why the same numbers come out of every interface.
 
 ### Execution flow of a pricing request
 
@@ -250,6 +395,58 @@ flowchart LR
 7. **Over HTTP** — `api.py` validates the request with Pydantic (types, ranges, no unknown
    fields, no NaN/∞), calls the same service function, and returns a typed response.
    Whole-request problems are HTTP 422; one bad row only sets that row's `error`.
+
+The same steps as a pipeline, with what is cached at each stage:
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "lineColor": "#8b8fa8", "edgeLabelBackground": "#eef2ff"}}}%%
+flowchart LR
+    A["📄 Term sheet"] -->|"from_dict<br/>validate"| B["🧱 Bond<br/><small>frozen · hash cached</small>"]
+    B -->|"build_schedule<br/><b>lru_cache</b>"| C["📅 Schedule<br/><small>periods · coupons · principal</small>"]
+    C -->|"schedule_arrays<br/><b>cached</b>"| D["🔢 Flow arrays<br/><small>per bond</small>"]
+    D -->|"instrument_flows<br/>slice at settlement"| E["✂️ Remaining flows<br/><small>t · amount · τ</small>"]
+    E -->|"build_book<br/>concatenate"| F["📚 Book<br/><small>flat arrays + owner</small>"]
+    F -->|"exp · log1p<br/>bincount"| G["⚡ Kernel<br/><small>price · risk · yield</small>"]
+    G -->|"column-wise<br/>NaN → null"| H["✅ Rows<br/><small>JSON-safe</small>"]
+
+    classDef a fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    classDef b fill:#ede9fe,stroke:#7c3aed,color:#3b0764
+    classDef c fill:#4f46e5,stroke:#312e81,color:#fff
+    classDef d fill:#10b981,stroke:#047857,color:#fff
+    class A a
+    class B,C,D b
+    class E,F,G c
+    class H d
+```
+
+And one HTTP request from the dashboard, end to end:
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "actorBkg": "#4f46e5", "actorTextColor": "#ffffff", "actorBorder": "#312e81", "actorLineColor": "#a5b4fc", "signalColor": "#6366f1", "signalTextColor": "#6366f1", "loopTextColor": "#6366f1", "labelBoxBkgColor": "#4f46e5", "labelBoxBorderColor": "#312e81", "labelTextColor": "#ffffff", "noteBkgColor": "#fef3c7", "noteBorderColor": "#f59e0b", "activationBkgColor": "#e0e7ff", "activationBorderColor": "#6366f1", "sequenceNumberColor": "#ffffff"}}}%%
+sequenceDiagram
+    autonumber
+    actor U as Analyst
+    participant W as Dashboard<br/>(Next.js)
+    participant A as API<br/>(FastAPI)
+    participant S as service.py
+    participant E as engine.py<br/>(NumPy)
+
+    U->>W: type a clean price
+    Note over W: debounced 250 ms,<br/>older request aborted
+    W->>+A: POST /api/v1/price (same-origin rewrite)
+    A->>A: Pydantic: types, ranges,<br/>no unknown fields, no NaN/∞
+    alt request invalid
+        A-->>W: 422 + message (input not echoed)
+    else valid
+        A->>+S: price_quotes(bonds, quotes)
+        S->>+E: build_book → solve yields
+        Note over E: schedules & flow arrays<br/>come from cache when warm
+        E-->>-S: arrays (NaN + error for bad rows)
+        S-->>-A: JSON-safe rows
+        A-->>-W: 200 + Server-Timing, X-Request-ID
+    end
+    W-->>U: yield, YTW, risk, charts
+```
 
 **Determinism.** `np.bincount` accumulates each instrument's flows sequentially in schedule
 order, so an instrument's numbers depend only on its own flows. Results are **bit-identical**
@@ -304,7 +501,35 @@ dirty(y) = Σ_i CF_i · (1 + y/m)^(−t_i)          clean = dirty − accrued
 a Newton step that leaves the bracket is replaced by bisection, so convergence is guaranteed
 because `PV` is strictly decreasing in `y`. First guess: `(C + (F − P)/n) / ((F + P)/2)`.
 
-**Curves & spreads.** Zero rates are continuously compounded on ACT/365F time `τ`;
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "lineColor": "#8b8fa8", "edgeLabelBackground": "#eef2ff"}}}%%
+flowchart TD
+    S(["🎯 All quotes: target dirty price P"]) --> G["First guess y₀ = (C + (F−P)/n) / ((F+P)/2)<br/>bracket [lo, hi]"]
+    G --> K["⚡ One vectorised pass over the <b>active</b> rows<br/>PV(y), dPV/dy via exp · log1p · bincount"]
+    K --> C{"|PV − P| ≤ tol ?"}
+    C -->|yes| D["✅ Row converged<br/>leaves the active set"]
+    C -->|no| N["Newton step y − (PV−P)/PV′<br/>shrink bracket"]
+    N --> I{"step inside<br/>[lo, hi] ?"}
+    I -->|yes| K
+    I -->|no| B["Bisect: y = (lo+hi)/2"] --> K
+    D --> E(["📦 Yields for every row<br/>≤ 12 iterations · NaN + error if no bracket"])
+
+    classDef start fill:#4f46e5,stroke:#312e81,color:#fff
+    classDef step fill:#ede9fe,stroke:#7c3aed,color:#3b0764
+    classDef hot fill:#f59e0b,stroke:#b45309,color:#1c1917
+    classDef ok fill:#10b981,stroke:#047857,color:#fff
+    classDef q fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    class S,E start
+    class G,N,B step
+    class K hot
+    class D ok
+    class C,I q
+```
+
+**Curves & spreads.** A par curve is bootstrapped on the coupon grid: par yields are
+interpolated onto `t_k = k/f` (monotone cubic, so a change of slope at a pillar never becomes a
+step in the forwards) and `DF_k = (1 − c_k/f · Σ_{j<k} DF_j) / (1 + c_k/f)`, which makes every
+grid par bond price exactly 100. Zero rates are continuously compounded on ACT/365F time `τ`;
 `PV(s) = Σ CF_i · DF(τ_i) · e^(−s·τ_i)` defines the **Z-spread** `s`.
 Curve risk uses closed-form derivatives of `e^(−shift(τ)·τ)`:
 effective duration `= Σ wτ / P`, key-rate durations use triangular weights that sum to one,
@@ -317,9 +542,57 @@ by OLS with HC1 robust covariance. Clearing price for issue size `S`:
 `(a, ε)` from their covariance and solving all samples in one batch.
 The bond's own elasticity is `d ln P / d ln y = −D_mod · y`.
 
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "lineColor": "#8b8fa8", "edgeLabelBackground": "#eef2ff"}}}%%
+flowchart LR
+    BB["🧾 Bid book<br/><small>bidder · yield · amount · time</small>"] --> AL["🏛️ Book building<br/><small>yield-time or pro-rata<br/>lots · green shoe · max yield</small>"]
+    AL --> CO(["Cut-off yield<br/>+ allotments"])
+    BB --> DS["📊 Demand schedule<br/><small>cumulative amount by price</small>"]
+    DS --> OLS["📐 ln Q = a + ε ln P<br/><small>OLS · HC1 robust errors</small>"]
+    OLS --> MC["🎲 Sample (a, ε) from<br/>their covariance"]
+    MC --> CY["⚡ Batch-solve P* = (S/A)^(1/ε)<br/>→ yields"]
+    CY --> OUT(["Clearing yield for size S<br/>+ 95% band"])
+
+    classDef data fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    classDef step fill:#ede9fe,stroke:#7c3aed,color:#3b0764
+    classDef hot fill:#4f46e5,stroke:#312e81,color:#fff
+    classDef out fill:#10b981,stroke:#047857,color:#fff
+    class BB data
+    class AL,DS,OLS,MC step
+    class CY hot
+    class CO,OUT out
+```
+
 ---
 
 ## 6. Invariants & how they are proven
+
+The fast engine is never trusted on its own: an independent implementation in exact
+arithmetic prices the same bonds, and the two must agree.
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "lineColor": "#8b8fa8", "edgeLabelBackground": "#eef2ff"}}}%%
+flowchart LR
+    GEN["🎲 Seeded generator<br/><small>random bonds across every<br/>convention, stub, call, amortisation</small>"] --> ENG & ORA
+    ENG["⚡ engine.py<br/><small>float64 · NumPy · batch</small>"] --> CMP
+    ORA["🧮 reference.py<br/><small>Fraction times · Decimal(50)<br/>Newton to 1e-30</small>"] --> CMP
+    CMP{"🔍 Compare<br/>price · yield · risk"} -->|"within 1e-12 / 1e-11"| PASS(["✅ PASS<br/>tests · verify · make run"])
+    CMP -->|"outside"| FAIL(["⛔ FAIL<br/>build / demo stops"])
+    INV["📏 Invariants<br/><small>monotone · convex · round trips<br/>Σ KRD = eff. duration · no over-allotment</small>"] --> PASS
+
+    classDef gen fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    classDef eng fill:#4f46e5,stroke:#312e81,color:#fff
+    classDef ora fill:#a855f7,stroke:#6b21a8,color:#fff
+    classDef cmp fill:#f59e0b,stroke:#b45309,color:#1c1917
+    classDef ok fill:#10b981,stroke:#047857,color:#fff
+    classDef bad fill:#f43f5e,stroke:#9f1239,color:#fff
+    class GEN,INV gen
+    class ENG eng
+    class ORA ora
+    class CMP cmp
+    class PASS ok
+    class FAIL bad
+```
 
 | Invariant | Where it is tested |
 |---|---|
@@ -333,7 +606,8 @@ The bond's own elasticity is `d ln P / d ln y = −D_mod · y`.
 | Accrued interest: zero at period start, monotone, equals coupon at period end; negative ex-coupon | `tests/test_schedule.py` |
 | No day-of-month drift; EOM rule; SEBI holiday & leap-year rules | `tests/test_schedule.py` |
 | Σ key-rate durations = effective duration (1e-13); analytic risk = bump-and-reprice | `tests/test_spreads.py` |
-| Bootstrapped curve reprices every par bond to 100; monotone cubic never overshoots | `tests/test_curve.py` |
+| Bootstrapped curve reprices every par bond to 100; monotone cubic never overshoots; 3M forwards have no steps at pillars | `tests/test_curve.py` |
+| Curve editor round trip: posting the quoted source points back rebuilds the identical curve | `tests/test_api.py` |
 | Book building: allotted = min(size, eligible demand); no over-allotment; whole lots; strict price priority; order-independent (300 random books × 2 rules) | `tests/test_demand.py` |
 | 95% elasticity CI has nominal coverage (Monte Carlo, 600 replications) | `tests/test_demand.py` |
 
@@ -430,8 +704,8 @@ The dashboard is built against that schema.
 | GET | `/api/v1/bonds/{id}` | One term sheet (404 if unknown) |
 | GET | `/api/v1/bonds/{id}/schedule?settlement=` | Cash-flow schedule; with a settlement date also accrued, ex-coupon flag, receivable flows |
 | GET | `/api/v1/bonds/{id}/profile?settlement=&y_min=&y_max=&points=` | Price, modified duration and convexity across a yield range |
-| GET | `/api/v1/curve` | Reference curve: pillar zeros + zero / par / 3M-forward / DF sampled every 3M to 30Y |
-| POST | `/api/v1/curve` | Bootstrap a custom par curve (or load zeros) and sample it the same way |
+| GET | `/api/v1/curve` | Reference curve: pillar zeros + zero / par / 3M-forward / DF sampled every 3M to 30Y, and `source`: the quoted points it was built from |
+| POST | `/api/v1/curve` | Bootstrap a custom par curve (or load zeros) and sample it the same way; posting `source` back rebuilds the identical curve |
 | GET | `/api/v1/samples/quotes`, `/api/v1/samples/bids` | Sample quotes and order book |
 | POST | `/api/v1/price` | Batch pricing: clean price → yield + yield-to-worst, or yield → price, with risk |
 | POST | `/api/v1/analytics` | Pricing + Z/G-spread, effective duration/convexity, key-rate durations, scenario P&L (custom curve / key rates optional) |
@@ -502,9 +776,28 @@ curl -s localhost:8000/api/v1/analytics -H 'Content-Type: application/json' -d '
 shadcn/ui-style components (cva + tailwind-merge) and Recharts. Every number it shows is
 computed live by the API. The app only formats and charts results; it does no pricing.
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/overview-dark.png" alt="Overview, dark theme" /></td>
+    <td width="50%"><img src="docs/screenshots/pricer-light.png" alt="Pricer, light theme" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Overview</b> · live hero KPIs, curve and spreads (dark)</sub></td>
+    <td align="center"><sub><b>Pricer</b> · price ⇄ yield as you type (light)</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/primary-light.png" alt="Primary market, light theme" /></td>
+    <td width="50%"><img src="docs/screenshots/curve-dark.png" alt="Yield curve builder, dark theme" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Primary market</b> · book building and elasticity (light)</sub></td>
+    <td align="center"><sub><b>Yield curve</b> · edit pillars, compare forwards (dark)</sub></td>
+  </tr>
+</table>
+
 | Page | What it shows |
 |---|---|
-| **Overview** | KPI tiles, the reference curve (par, zero, 3M forward), Z-spread by bond, the sample book priced with yield-to-worst |
+| **Overview** | Hero banner with live KPIs (count-up), the zero curve drawn across it, the reference curve (par, zero, 3M forward), Z-spread by bond, the sample book priced with yield-to-worst |
 | **Pricer** | One bond: clean price ↔ yield as you type, YTW with workout date, accrued, durations, convexity, DV01. Also the term sheet, price–yield and duration–yield charts with the current quote marked, and the cash-flow schedule (flows the buyer won't receive are faded) |
 | **Batch pricing** | Paste CSV or generate a seeded stress set (up to 100k rows) and price it in one request. Shows engine time, round trip, rows/s, an errors-only filter and CSV download |
 | **Risk & spreads** | Z/G-spread, effective duration/convexity and PV01 for the book. Per bond: key-rate durations (they sum to effective duration) and P&L for 11 curve scenarios |
@@ -518,8 +811,39 @@ rewrites `/api/v1/*`, `/api/ready`, `/docs` and `/openapi.json` to `BONDENGINE_A
 (default `http://127.0.0.1:8000`). There is no CORS, and in Docker the API never has to be
 exposed. The proxy timeout is raised to 3 minutes so large cold benchmarks finish.
 
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "lineColor": "#8b8fa8", "edgeLabelBackground": "#eef2ff", "clusterBkg": "#f8f7ff", "clusterBorder": "#c7c9f9"}}}%%
+flowchart LR
+    subgraph BROWSER["🧑‍💻 Browser"]
+        direction TB
+        SH["Shell<br/><small>rail nav · ticker · Ctrl K palette · theme</small>"]
+        PG["8 pages<br/><small>page.tsx (metadata) + view.tsx (client)</small>"]
+        HK["lib/api.ts hooks<br/><small>useGet · usePost · debounce · abort</small>"]
+        SH --- PG --> HK
+    end
+    subgraph NEXT["▲ Next.js server (standalone)"]
+        RW["rewrites<br/><small>/api/v1/* · /api/ready · /docs</small>"]
+    end
+    subgraph PY["🐍 FastAPI"]
+        AP["/api/v1<br/><small>typed models · OpenAPI</small>"]
+    end
+    HK -->|"same origin, no CORS"| RW -->|"BONDENGINE_API_URL"| AP
+
+    classDef b fill:#ede9fe,stroke:#7c3aed,color:#3b0764
+    classDef n fill:#111827,stroke:#4b5563,color:#fff
+    classDef p fill:#4f46e5,stroke:#312e81,color:#fff
+    class SH,PG,HK b
+    class RW n
+    class AP p
+```
+
 **Design.**
-* **Colours** are the validated data-viz palette, with separate light and dark steps that
+* **Look.** An "aurora" theme: soft colour fields behind glass cards, a dark navigation rail in
+  both themes, a brand gradient (indigo → violet → cyan) reserved for chrome, and entrance
+  animations that switch off under `prefers-reduced-motion`.
+* **Speed of use.** A command palette (**Ctrl/⌘ K**) jumps to any page or action, and a ticker
+  in the header scrolls the sample book as priced by the engine.
+* **Colours** for data are the validated data-viz palette, with separate light and dark steps that
   pass colour-vision-deficiency checks. Status colours (good/critical) are never reused for
   data series.
 * **Charts** follow fixed mark rules: 2px lines, ≤ 24px bars with 4px rounded ends, hairline
@@ -599,6 +923,9 @@ with the exchange's published list; no code change is needed.
 ├── Dockerfile                 # engine + CLI + API image (python:3.12.16-slim, non-root)
 ├── docker-compose.yml         # api + web (+ one-shot demo), healthchecks, read-only containers
 ├── .dockerignore / .gitattributes   # build context; LF endings for Makefile, Dockerfiles, YAML
+├── docs/
+│   ├── assets/logo.svg        # brand mark (also the dashboard's favicon)
+│   └── screenshots/           # dashboard screenshots used in this README
 ├── requirements.txt           # exact pins for every package, transitive ones included
 ├── pyproject.toml             # package metadata, extras [api]/[test], console script, pytest config
 ├── data/
@@ -623,14 +950,15 @@ with the exchange's published list; no code change is needed.
 │   ├── synthetic.py     # seeded generators (bonds, settlements, bid books)
 │   ├── bench.py         # benchmark harness
 │   └── io.py            # term-sheet loader, default data paths
-├── tests/               # 1,223 Python tests (see §13)
+├── tests/               # 1,225 Python tests (see §13)
 └── web/                 # Next.js dashboard (see §10)
     ├── Dockerfile       # deps → lint/test/build → minimal standalone runtime (node:24.23.0-alpine)
     ├── next.config.ts   # API rewrites, standalone output, proxy timeout
     ├── package.json     # exact-pinned dependencies (+ package-lock.json)
     └── src/
         ├── app/         # one folder per page: page.tsx (metadata) + view.tsx (client UI)
-        ├── components/  # ui.tsx (primitives), charts.tsx (chart chrome), shell, schedule chart
+        ├── components/  # ui.tsx (primitives), charts.tsx (chart chrome), shell.tsx (rail, ticker,
+        │                #   command palette, page header), nav.ts, motion.tsx, schedule chart
         └── lib/         # api.ts (fetch + hooks), types.ts (API contract), format.ts, tests
 ```
 
@@ -643,6 +971,18 @@ python -m pytest -q                 # everything (~10–50 s depending on machin
 python -m pytest -q tests/test_engine.py -k parity
 ```
 
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter, Segoe UI, sans-serif", "pie1": "#4f46e5", "pie2": "#a855f7", "pie3": "#06b6d4", "pie4": "#10b981", "pie5": "#f59e0b", "pie6": "#f43f5e", "pie7": "#64748b", "pieStrokeColor": "#ffffff", "pieOuterStrokeColor": "#c7c9f9", "pieSectionTextColor": "#ffffff", "pieTitleTextSize": "16px", "pieTitleTextColor": "#6366f1", "pieLegendTextColor": "#6366f1"}}}%%
+pie showData title 1,225 Python tests by area
+    "Schedules & accrual" : 576
+    "Reference oracle" : 458
+    "Curves & spreads" : 50
+    "Day counts, calendars, term sheets" : 49
+    "Demand & book building" : 30
+    "HTTP API" : 29
+    "Engine, CLI & samples" : 33
+```
+
 | File | Tests | Focus |
 |---|---|---|
 | `test_daycount.py` | 17 | conventions, SEBI leap rule, additivity |
@@ -652,11 +992,11 @@ python -m pytest -q tests/test_engine.py -k parity
 | `test_samples.py` | 3 | sample data loads and settles |
 | `test_reference.py` | 458 | closed forms to 1e-40, risk vs finite differences, round trips, YTW |
 | `test_engine.py` | 17 | oracle parity, bit-level determinism, isolation, solver stress |
-| `test_curve.py` | 33 | interpolation properties, bootstrap repricing, validation |
+| `test_curve.py` | 34 | interpolation properties, bootstrap repricing, smooth forwards, validation |
 | `test_spreads.py` | 16 | Z-spread closed form, KRD additivity, scenarios, quote basis |
 | `test_demand.py` | 30 | allotment invariants, CI coverage, clearing identities |
 | `test_cli_service.py` | 13 | every CLI command end-to-end, strict-JSON outputs |
-| `test_api.py` | 28 | API = service bit for bit; Z-spread moves exactly −100bp when zeros rise 100bp; validation; 404/413/422 mapping; CORS, gzip, request-ID headers; contract matches the `Bond` model |
+| `test_api.py` | 29 | API = service bit for bit; curve source round trip; Z-spread moves exactly −100bp when zeros rise 100bp; validation; 404/413/422 mapping; CORS, gzip, request-ID headers; contract matches the `Bond` model |
 | `web/src/lib/lib.test.ts` (Vitest) | 15 | quote CSV parsing, API error messages, axis bounds, formatting, CSV export |
 
 All random data comes from seeded generators, so every run is reproducible. The dashboard

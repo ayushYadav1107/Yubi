@@ -126,6 +126,8 @@ export interface CurveResponse {
   interpolation: string;
   points: { tenor: number; zero: number }[];
   sampled: CurveSample[];
+  /** The quoted points the curve was built from. */
+  source: CurveIn | null;
 }
 
 export interface CurveIn {

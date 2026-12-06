@@ -7,8 +7,9 @@ import {
   axisProps, ChartPanel, DataTable, endLabel, gridProps, paddedDomain, series, type TipPayload, TooltipCard,
 } from "@/components/charts";
 import {
-  Badge, Card, CardBody, CardHeader, cn, ErrorNote, PageHeader, Skeleton, Stat, StatGrid, Table, Td, Th,
+  Badge, Card, CardBody, CardHeader, cn, ErrorNote, Skeleton, Stat, StatGrid, Table, Td, Th,
 } from "@/components/ui";
+import { PageHeader } from "@/components/shell";
 import { useGet, usePost } from "@/lib/api";
 import { bp, num, pct, signed } from "@/lib/format";
 import type { AnalyticsResponse, AnalyticsRow, QuoteIn } from "@/lib/types";

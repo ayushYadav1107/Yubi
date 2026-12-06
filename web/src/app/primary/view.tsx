@@ -8,8 +8,9 @@ import {
 import { BondPicker } from "@/components/bond-picker";
 import { axisProps, ChartPanel, DataTable, gridProps, Legend, series, type TipPayload, TooltipCard } from "@/components/charts";
 import {
-  Badge, Card, CardBody, CardHeader, ErrorNote, Field, Input, PageHeader, Segmented, Skeleton, Stat, StatGrid, Table, Td, Th,
+  Badge, Card, CardBody, CardHeader, ErrorNote, Field, Input, Segmented, Skeleton, Stat, StatGrid, Table, Td, Th,
 } from "@/components/ui";
+import { PageHeader } from "@/components/shell";
 import { useDebounced, usePost } from "@/lib/api";
 import { compact, num, pct } from "@/lib/format";
 import { SAMPLE_DATE, useBonds } from "@/lib/market";

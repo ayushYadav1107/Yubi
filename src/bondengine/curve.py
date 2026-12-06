@@ -157,7 +157,8 @@ def bootstrap_par(tenors, par_yields, freq: int = 2, interp: Interp | str = Inte
 
     Tenors shorter than one coupon period are treated as zero-coupon bills
     (DF = (1 + y/f)^(-f t)).  From the first coupon date on, par yields are
-    linearly interpolated onto the regular coupon grid t_k = k/f and
+    interpolated onto the regular coupon grid t_k = k/f (monotone cubic for a
+    MONOTONE_CUBIC curve, otherwise linear) and
 
         DF_k = (1 - c_k/f * sum_{j<k} DF_j) / (1 + c_k/f)
 
@@ -173,7 +174,12 @@ def bootstrap_par(tenors, par_yields, freq: int = 2, interp: Interp | str = Inte
     out_t = list(x[short])
     out_z = [math.log(1 + y / freq) * freq for y in c[short]]   # (1+y/f)^(-f t) = exp(-z t)
     grid = np.arange(1, math.ceil(x[-1] * freq - 1e-9) + 1) / freq
-    cg = np.interp(grid, x, c)
+    # Par yields onto the coupon grid with the curve's own interpolator. Linear par
+    # interpolation turns every change of slope at a pillar into a step in the forwards.
+    if Interp(interp) is Interp.MONOTONE_CUBIC and x.size > 1:
+        cg = ZeroCurve(x, c, Interp.MONOTONE_CUBIC).zero(grid)
+    else:
+        cg = np.interp(grid, x, c)
     dfs: list[float] = []
     for t, ck in zip(grid, cg):
         df = (1.0 - ck / freq * sum(dfs)) / (1.0 + ck / freq)

@@ -1,7 +1,7 @@
 // shadcn/ui-style primitives (cva + tailwind-merge), themed by the tokens in globals.css.
 import { cva, type VariantProps } from "class-variance-authority";
 import { clsx, type ClassValue } from "clsx";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2, type LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { twMerge } from "tailwind-merge";
 
@@ -11,17 +11,35 @@ export function cn(...inputs: ClassValue[]) {
 
 // ------------------------------------------------------------------ surfaces
 export function Card({ className, ...p }: ComponentProps<"section">) {
-  return <section className={cn("rounded-xl border border-line bg-surface shadow-xs", className)} {...p} />;
+  return (
+    <section
+      className={cn(
+        "relative rounded-2xl border border-line bg-surface/85 shadow-card backdrop-blur-xl",
+        // a 1px highlight along the top edge gives the glass some depth
+        "before:pointer-events-none before:absolute before:inset-x-6 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/60 before:to-transparent dark:before:via-white/15",
+        className,
+      )}
+      {...p}
+    />
+  );
 }
 
-export function CardHeader({ title, subtitle, action, className }: {
-  title: ReactNode; subtitle?: ReactNode; action?: ReactNode; className?: string;
+export function CardHeader({ title, subtitle, action, icon, className }: {
+  title: ReactNode; subtitle?: ReactNode; action?: ReactNode; icon?: LucideIcon; className?: string;
 }) {
+  const Icon = icon;
   return (
-    <header className={cn("flex items-start justify-between gap-4 px-5 pt-4 pb-3", className)}>
-      <div className="min-w-0">
-        <h2 className="text-sm font-semibold text-ink">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-xs text-ink-2">{subtitle}</p>}
+    <header className={cn("flex items-start justify-between gap-4 px-5 pt-5 pb-3", className)}>
+      <div className="flex min-w-0 items-start gap-3">
+        {Icon && (
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-wash text-accent-ink">
+            <Icon className="size-4" aria-hidden />
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold tracking-tight text-ink">{title}</h2>
+          {subtitle && <p className="mt-0.5 text-xs leading-relaxed text-ink-2">{subtitle}</p>}
+        </div>
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </header>
@@ -32,20 +50,6 @@ export function CardBody({ className, ...p }: ComponentProps<"div">) {
   return <div className={cn("px-5 pb-5", className)} {...p} />;
 }
 
-export function PageHeader({ title, description, children }: {
-  title: string; description: ReactNode; children?: ReactNode;
-}) {
-  return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="max-w-3xl">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-        <p className="mt-1 text-sm text-ink-2">{description}</p>
-      </div>
-      {children}
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------- buttons
 const button = cva(
   "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors " +
@@ -54,8 +58,8 @@ const button = cva(
   {
     variants: {
       variant: {
-        primary: "bg-accent text-white hover:opacity-90",
-        secondary: "border border-line bg-surface text-ink hover:bg-surface-2",
+        primary: "bg-brand text-white shadow-glow hover:brightness-110 active:brightness-95",
+        secondary: "border border-line bg-surface text-ink shadow-xs hover:bg-surface-2",
         ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink",
       },
       size: { sm: "h-8 px-3", md: "h-9 px-4", icon: "h-9 w-9" },
@@ -76,9 +80,9 @@ export function Button({ className, variant, size, loading, children, ...p }:
 
 // -------------------------------------------------------------------- fields
 const control =
-  "h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink num " +
-  "placeholder:text-ink-2/70 focus:outline-2 focus:outline-offset-0 focus:outline-accent " +
-  "aria-invalid:border-critical";
+  "h-9 w-full rounded-lg border border-line bg-surface/80 px-3 text-sm text-ink num shadow-xs transition-shadow " +
+  "placeholder:text-ink-2/70 focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 " +
+  "aria-invalid:border-critical aria-invalid:ring-critical/15";
 
 export function Field({ label, hint, children, className }: {
   label: string; hint?: ReactNode; children: ReactNode; className?: string;
@@ -109,7 +113,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-line bg-surface-2/80 p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -119,7 +123,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
           onClick={() => onChange(o.value)}
           className={cn(
             "h-8 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors",
-            value === o.value ? "bg-surface text-ink shadow-xs" : "text-ink-2 hover:text-ink",
+            value === o.value ? "bg-surface text-accent-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink",
           )}
         >
           {o.label}
@@ -152,16 +156,16 @@ export function Stat({ label, value, caption, className }: {
   label: string; value: ReactNode; caption?: ReactNode; className?: string;
 }) {
   return (
-    <div className={cn("min-w-0", className)}>
-      <div className="text-xs text-ink-2">{label}</div>
-      <div className="mt-1 truncate text-xl font-semibold tracking-tight text-ink">{value}</div>
+    <div className={cn("min-w-0 border-l-2 border-accent/25 pl-3", className)}>
+      <div className="text-[11px] font-medium tracking-wide text-ink-2 uppercase">{label}</div>
+      <div className="mt-1 truncate text-2xl font-semibold tracking-tight text-ink">{value}</div>
       {caption && <div className="mt-0.5 truncate text-xs text-ink-2">{caption}</div>}
     </div>
   );
 }
 
 export function StatGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-4", className)}>{children}</div>;
+  return <div className={cn("grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-4", className)}>{children}</div>;
 }
 
 export function ErrorNote({ children, className }: { children: ReactNode; className?: string }) {
@@ -196,7 +200,7 @@ export function Th({ className, align = "left", ...p }: ComponentProps<"th"> & {
     <th
       scope="col"
       className={cn(
-        "border-b border-line px-3 py-2 text-xs font-medium whitespace-nowrap text-ink-2 first:pl-5 last:pr-5",
+        "border-b border-line bg-surface-2/50 px-3 py-2.5 text-[11px] font-medium tracking-wide whitespace-nowrap text-ink-2 uppercase first:pl-5 last:pr-5",
         align === "right" ? "text-right" : "text-left", className)}
       {...p}
     />
