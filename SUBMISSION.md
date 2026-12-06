@@ -1,7 +1,7 @@
 # Problem 1 – High-Precision Bond Pricing Engine (Parity)
 
 **Candidate Name:** Ayush Yadav
-**Institution & Roll Identifier:** VIT | `<ROLL NUMBER>`
+**Institution & Roll Identifier:** VIT Bhopal | 23BAI10006
 **GitHub Repository Link:** https://github.com/ayushYadav1107/Yubi
 **Target Commit Hash:** `<COMMIT SHA>`
 
